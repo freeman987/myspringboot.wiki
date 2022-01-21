@@ -133,7 +133,7 @@ java8默认使用的应该是 Parallel Scavenge + Parallel Old，参考java8文�
 抢占。
 -----------
 • cswch变多，说明进程都在等待资源，有可能发生了I/O等其他问题
- • nvcswch变多，说明进程都在被强制调度，也就是都在争抢CPU，说明CPU的确成了瓶颈。
+• nvcswch变多，说明进程都在被强制调度，也就是都在争抢CPU，说明CPU的确成了瓶颈。
 -------------
 cpu load 过高原因以及排查：
 1，造成cpu load过高的原因.从编程语言层次上full gc次数的增大或死循环都有可能造成cpu load 增高。
