@@ -1,0 +1,45 @@
+PS1='\[\e[33;40m\][\u@ \W]\$: \[\e[m\]'
+linux下命令行提示符格式。
+
+
+
+centos7安装chrome
+
+wget https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
+
+rpm -ivh google-chrome-stable_current_x86_64.rpm
+yum provides */liberation-fonts
+yum -y install liberation-fonts
+
+yum provides */liberation-fonts-common-1.07.2-16.el7.noarch
+
+yum -y install liberation-fonts-common-1.07.2-16.el7.noarch
+yum install libappindicator-gtk3
+
+yum provides */libvulkan.so.1
+yum -y vulkan-1.1.97.0-1.el7.x86_64
+yum -y install vulkan-1.1.97.0-1.el7.x86_64
+yum -y install vulkan-1.1.97.0-1.el7.i686 
+rpm -ivh google-chrome-stable_current_x86_64.rpm 
+
+
+无法启动问题表现：
+双击Google Chrome图标无反应，无法打开浏览器。
+在命令行打开报错：
+
+[root@wilber ~]# /usr/bin/google-chrome
+[5024:5024:0113/164154.164753:ERROR:zygote_host_impl_linux.cc(89)] Running as root without --no-sandbox is not supported. See https://crbug.com/638180.
+
+解决方法：
+[root@wilber ~]
+命令行启动方式：
+/usr/bin/google-chrome --no-sandbox //添加–-no-sandbox后即可启动浏览器
+
+图标点击启动方式：
+在这个目录下改/usr/share/applications的google-chrome，图标右击–>属性–>启动命令后添加“–no-sandbox”
+即：/usr/bin/google-chrome-stable %U --no-sandbox
+然后菜单栏里的也改一下。再把菜单里的图标拖到桌面就可以了。
+然后用vim再改一下。
+[root@wilber ~]# vim /usr/share/applications/google-chrome.desktop
+修改：Exec=/usr/bin/google-chrome-stable %U
+为：Exec=/usr/bin/google-chrome-stable %U --no-sandbox
