@@ -1,0 +1,33 @@
+centos7.8安装wireshark
+
+1，千万不要卸载之前的python2和yum.
+
+2，把yum用到的pthon改掉。
+升级完python后可能导致yum命令不能使用，我们需要修改如下两个文件: 
+/usr/bin/yum 和/usr/libexec/urlgrabber-ext-down 
+将文件中#!/usr/bin/python 修改为#!/usr/bin/python2.7
+（因为yum用到的是python2。后面的libpcap，cmake，wireshark安装又用到python3等，用到系统默认bin目录下python软连接。所以让yum直接指定python2，而不是通过软连接。
+后面系统默认bin目录的python软连接改为指向python3，不再指向python2。）
+
+3，
+yum install libgcrypt-devel glib2-devel qt-devel qt5-qtbase-devel qt5-linguist qt5-qtmultimedia-devel qt5-qtsvg-devel libcap-devel libcap-ng-devel gnutls-devel krb5-devel libxml2-devel lua-devel lz4-devel snappy-devel spandsp-devel libssh2-devel bcg729-devel libmaxminddb-devel sbc-devel libsmi-devel libnl3-devel libnghttp2-devel libssh-devel libpcap-devel c-ares-devel redhat-rpm-config rpm-build gtk+-devel gtk3-devel desktop-file-utils portaudio-devel rubygem-asciidoctor docbook5-style-xsl docbook-style-xsl systemd-devel python34 cmake3 git gcc gcc-c++ flex bison doxygen gettext-devel libxslt
+
+4，安装python3，并把原来的指向python2的软连接python改成指向python3。
+wget https://www.python.org/ftp/python/3.9.9/Python-3.9.9.tar.xz
+tar xvf Python-3.9.9.tar.xz 
+./configure --prefix=/usr/local/python3.9.9
+make -j4 && make install
+ln -s /usr/local/python3.9.9/bin/python3.9 /usr/bin/python
+
+5,安装cmake，并把原来的指向旧版本cmake软连接改成指向新安装的高版cmake。
+./cmake-3.21.4-linux-x86_64.sh
+ln -s /usr/local/cmake-3.21.4-linux-x86_64/bin/cmake /usr/bin/cmake
+
+6，安装wireshark
+tar xvf wireshark-3.4.9.tar.xz
+cd /usr/local/wireshark-3.4.9
+cmake ./
+make -j4 && make install
+
+在软件文件夹，直接点击图标wireshark就可以用了。
+
