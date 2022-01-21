@@ -1,0 +1,43 @@
+ISP的DNS管理IP记录处，设置用到的DNS服务器IP的地址。
+一般设置的dns服务器ip与这个resolv.conf里相同即可。
+vim /etc/resolv.conf
+最早的域名-IP查询 
+vim /etc/hosts
+vim /etc/hostname
+vim /etc/host.conf
+
+管理先用hosts还是resolv.conf
+vim /etc/nsswitch.conf
+
+默认的端口-服务
+vim /etc/services
+
+dig +trace www.baidu.com
+dig www.baidu.com
+dig -t soa www.baidu.com
+dig -t type www.baidu.com
+dig -t mx www.baidu.com
+
+dig -x 180.101.49.12
+
+nslookup -type=any www.baidu.com
+
+vim /etc/hosts
+重启网络模块生效，重启命令如下，无需重启操作系统
+systemctl restart network
+
+重新获得ip。
+dhclient eth0
+
+ping dns服务器
+ping -c 3 192.168.1.1
+
+route -n
+netstat -rn
+
+netstat -antp
+
+traceroute 180.101.49.12
+traceroute -n www.baidu.com
+-T用TCP来检测
+traceroute -w 1 -n -T www.baidu.com
