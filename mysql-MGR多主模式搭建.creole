@@ -1,0 +1,156 @@
+
+从服务器上设置
+slave_parallel_wokers设置为大于0，多线程并行复制。
+slave_paralles_type设置为LOGICAL_CLOCK
+
+
+并行复制
+--slave-parallel-workers=N （N并行应用程序线程的数量）
+--slave-preserve-commit-order=1 确保并行事务的最终提交与原始事务的顺序相同
+--slave-parallel-type=LOGICAL_CLOCK
+
+
+
+
+
+------------------------
+
+注意2台机器上的auto.cnf里的uuid值不能相同，因为如果是虚拟机镜像的话复制过来的。所以删掉重新生成。自己手动改也行。
+
+------------------------
+
+MGR单主和多主的配置。
+简书的做法：
+https://www.jianshu.com/p/ca1af156f656
+书上的做法是把配置用命令一条一条敲进my.cnf
+
+
+192.168.1.7
+192.168.1.8
+192.168.1.9
+
+编辑配置文件 /home/mysql/etc/my.cnf，3个节点除了server_id、loose-group_replication_local_address、report_host 三个参数不一样外，其他保持一致。
+还要注意一下3台机器的auto.cnf里的uuid值是否一样。
+3台机器公共部分都要做。
+
+--------------------
+[client]
+socket=/usr/local/mysql/data/mysql.sock
+
+[mysqld]
+port=3306
+basedir=/usr/local/mysql
+datadir=/usr/local/mysql/data
+socket=/usr/local/mysql/data/mysql.sock
+pid_file=/usr/local/mysql/data/mysql.pid
+log-error=/data/log/error.log
+
+server_id=107
+gtid_mode=ON
+enforce_gtid_consistency=ON
+binlog_checksum=NONE
+
+transaction_isolation=READ-COMMITTED
+#隔离级别改一下。不能用RR
+
+# 使用MGR的单主模式
+loose-group_replication_single_primary_mode=on
+loose-group_replication_enforce_update_everywhere_checks=off
+disabled_storage_engines = MyISAM,BLACKHOLE,FEDERATED,CSV,ARCHIVE
+
+
+log_bin=/usr/local/mysql/binlog/binlog
+binlog_format=ROW
+
+transaction_write_set_extraction=XXHASH64
+loose-group_replication_group_name="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+loose-group_replication_start_on_boot=OFF
+loose-group_replication_local_address= "192.168.1.7:33061"
+loose-group_replication_group_seeds= "192.168.1.7:33061,192.168.1.8:33061,192.168.1.9:33061"
+loose-group_replication_bootstrap_group=OFF
+
+report_host=192.168.1.7
+report_port=3306
+
+------------
+创建用户：
+create user ‘test’@’%’ identified by ‘test’;
+显示ERROR 1396 (HY000): Operation CREATE USER failed for ‘test’@’%’
+查看是不是存在这个用户
+select user from user;
+发现没有这个用户。
+记得上次有删除过这个用户。可能没有刷新权限
+flush privileges;
+之后还是不行报错ERROR 1396 (HY000): Operation CREATE USER failed for ‘test’@’%’
+没办法再删除一次：
+drop user ‘test’@’%’;
+flush privileges;
+之后create user ‘test’@’%’ identified by ‘test’;
+成功。
+------------
+INSTALL PLUGIN group_replication SONAME 'group_replication.so';
+
+set sql_log_bin=0;
+
+create user repl@'192.168.1.%' identified WITH mysql_native_password by '123456';
+grant replication slave on *.* to repl@'192.168.1.%';
+FLUSH PRIVILEGES;
+CHANGE MASTER TO MASTER_USER='repl', MASTER_PASSWORD='123456' FOR CHANNEL 'group_replication_recovery';
+
+set sql_log_bin=1;
+
+--------------------
+单主模式：
+在主上执行：
+SET GLOBAL group_replication_bootstrap_group=ON;
+start group_replication;
+SET GLOBAL group_replication_bootstrap_group=OFF;
+
+SELECT * FROM performance_schema.replication_group_members\G
+
+从上执行：
+这个地方有个坑，千万不要像主那样执行SET GLOBAL group_replication_bootstrap_group=ON;
+start group_replication;
+
+
+
+
+
+=================
+切换成多主模式：
+# 停止组复制(所有节点执行)：
+stop group_replication;
+set global group_replication_single_primary_mode=OFF;
+set global group_replication_enforce_update_everywhere_checks=ON;
+
+# 随便选择某个节点执行
+SET GLOBAL group_replication_bootstrap_group=ON; 
+start group_replication; 
+SET GLOBAL group_replication_bootstrap_group=OFF;
+
+# 其他节点执行
+这个地方有个坑，千万不要像主那样执行SET GLOBAL group_replication_bootstrap_group=ON;
+start group_replication;
+
+# 查看组信息，所有节点的 MEMBER_ROLE 都为 PRIMARY
+SELECT * FROM performance_schema.replication_group_members\G
+
+=================
+切换成单主模式：
+# 停止组复制(所有节点执行)：
+stop group_replication;
+set global group_replication_single_primary_mode=ON;
+set global group_replication_enforce_update_everywhere_checks=OFF;
+
+# 随便选择某个节点执行
+SET GLOBAL group_replication_bootstrap_group=ON; 
+start group_replication; 
+SET GLOBAL group_replication_bootstrap_group=OFF;
+
+# 其他节点执行
+这个地方有个坑，千万不要像主那样执行SET GLOBAL group_replication_bootstrap_group=ON;
+start group_replication;
+
+# 查看组信息，所有节点的 MEMBER_ROLE。
+SELECT * FROM performance_schema.replication_group_members\G
+
