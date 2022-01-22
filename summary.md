@@ -1,4 +1,4 @@
-Welcome to the myspringboot wiki!
+个人做springboot开发，对整个知识体系的一些总结。感觉自己还不是很懂，欢迎指正交流。
 ----------------------------
 1. spring和springboot框架代码的阅读。基于spring 5.3.14和目前最新的springboot 2.6.2版本。
 1.  写了一些spring小例子，包括代理proxy，registrtar，import，FactoryBean，SPI，AOP，监听器观察者模式。
