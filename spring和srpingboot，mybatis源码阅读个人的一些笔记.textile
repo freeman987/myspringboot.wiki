@@ -1,0 +1,1072 @@
+
+推断构造方法：
+有atuowired
+1，返回：一个required=true的构造方法。=true只能有一个。
+2，返回：多个required=false，+无参构造方法。
+
+没有autowried
+3，返回：唯一一个有参构造方法
+4，返回：如果只有一个无参，返回null。这个无参的无效。外层逻辑用无参进行实例化。
+5，如果有多个有参，返回null。
+6，同时有无参+有参，使用无参。
+
+AUTO_CONSTRUCTOR---xml装配。
+1，然后3个有参无参都要，然后选择参数最多且可用的第一个构造函数。
+
+宽松模式：默认，计算分数。
+严格模式：分数相等，父子类型。
+
+如果匹配多个，spring最终无法判断选择哪个构造函数，就会报错。
+
+-------------------------------------------
+
+
+1,xml ------new ClassPathXmlApplicationContext("xml")
+2,@注解------new AnnotationConfigApplicationContext(config.class)
+
+使用getBean()----getBeanFactory().getBean("beanname",beantype)
+
+
+1,@Component-----@Lazy@Scope-----ClassPathXMLApplicationContext,AnnotationConfigApplicationContext-----
+BeanDefinitionRegistry----BeanDefinitionMap---BeanDefinition-----
+BeanFactory----Bean---IocContainer
+
+2,xml,@Component---BeanDefinitionReader----BeanDefinitionScanner-----BeanDefinitionRegistry
+这3个都是通过BeanFactoryPostProcessor扩展点来的。
+
+3,ClassPathApplicationContext,XMLApplicationContext继承自BeanFactroy，和BeanFactroy都有生产Bean的能力。
+ApplicationContext有很多扩展点，比如：事件，国际化，扫描，集成等等，管理Bean的整个生命周期。
+
+5，从BeanDefinition里读取定义----实例化（反射和工厂方法）---填充属性@Autowired@Value---初始化（aware，initMethod，destory，initialbean，@PostConstruct）----put到Map<key,value>单例池/一级缓存---getBean
+
+9，BeanFactoryPostProcessor可以修改BeanDefinition。
+10，BeanDefinitionRegistryPostProcessor注册BeanDefinition。
+
+9和10都在ApplicationContext里完成的。在BeanFactory之前。
+
+11，BeanPostProcessor在getBean之前。11是穿插在5过程中的，会调用9次。
+
+12，AOP：CGLIB和jdk。AOP是BeanPostProcessor实现的，在5的倒数第二步。最后是销毁Bean后置处理器。
+13，5种的初始化还有各种Aware
+                                                                
+                                                                        
+maven{ url 'https://maven.aliyun.com/nexus/content/groups/public/'}
+maven{ url 'https://maven.aliyun.com/nexus/content/repositories/jcenter'}
+---------------
+
+ApplicationContext-----
+构造函数里生成
+DefaultFactory,
+BeanDefinitionReader
+
+BeanDefinitionReader注册很多后置处理器:
+1,internalconfigurationAnnotationProcessor,configurationclasspostProcessor--
+用来解析配置类@Configuretion,@CommponentScan,@ComponentScans,@Import),
+
+2,autowiredAnnotationBeanPostProcessror---@Autowired
+
+---------------
+spring 13个方法。
+
+FactoryBean改装Bean----getObject---mybatis动态代理和Feign
+
+------------
+循环依赖，标记为正在创建，三级缓存，跳出死循环。
+------------
+BeanFactoryPostProcessor解析配置类。
+BeanProcessor。----bean的生产进行扩展。
+-------------
+doScan
+以do开头方法的真正值的地方。
+---------------
+getBean(a)---getSingle(a)---creat标记为正在创建----实例化---标记到三级缓存---添加到1级缓存---remove二三
+一级bean不用锁。二三级缓存上锁。
+
+-------------------
+event，listener，publish
+------------------
+AOP只能作用于注入容器的bean。
+--------------------
+before，after----advisor知道哪些方法需要增强，advise通知，pointcut
+--------------------
+构造方法注入。set方法注入。
+-----------------------------
+@Autowired---bytype---byname
+@Resource----byname
+--------------------------
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>5.3.13</version>
+            <scope>compile</scope>
+        </dependency>
+
+----------------------------
+xml,annotation,javaconfig
+----------------------------
+当一个方法有多个实现类时，在方法中注入了多个，@primary可以指定注入哪一个。
+@Primary：自动装配时当出现多个Bean候选者时，被注解为@Primary的Bean将作为首选者，否则将抛出异常.
+@Autowired 默认按类型装配，如果我们想使用按名称装配，可以结合@Qualifier注解一起使用.
+@Autowired @Qualifier(“personDaoBean”) 存在多个实例配合使用.
+
+-----------------------------
+自己定义实现下面3种接口
+xxxBean,xxxAware,xxxProcessor
+
+InitializingBean
+DisposableBean
+
+
+ApplicationContextAware
+ApplicationEventPublisherAware
+BeanClassLoaderAware
+BeanFactoryAware
+BeanNameAware
+LoadTimeWeaverAware
+MessageSourceAware
+NotificationPublisherAware
+ResourceLoaderAware
+ServletConfigAware
+ServletContextAware
+
+
+BeanPostProcessor
+BeanFactoryPostProcessor
+
+--------------
+advice类型：before,after,after throwing,around advice. after finally.
+AOP是一种思想：具体的实现有AspectJ和spring AOP。spring AOP吸收了AspectJ语法，底层还是自己的实现。
+---------------
+
+静态代理(接口聚合，继承)，动态代理（JDK，cglib）。
+
+proxyTargetClass = true---cglib---可以用this
+CGLIB是针对类实现代理，主要是对指定的类生成一个子类，覆盖其中的方法（继承）。
+cglib基于继承。spring底层是cglib。
+
+proxyTargetClass = false--默认jdk---底层实现接口---而不是用继承---因为单继承，已经继承Proxy。---不可以用this
+JDK动态代理只能对实现了接口的类生成代理，而不能针对类。---通过反射得到字节码，然后通过native方法得到代理对象。
+JDK基于反射。
+
+this是指当前代理对象。不是目标对象。
+
+jdk代理（基于接口）：如果目标实现了接口，那么默认使用jdk代理。
+cglib代理（基于类）：如果目标没有实现接口，那么默认使用cglib代理。
+
+spring中的配置proxy-target-class 属性：
+proxy-target-class：true 设置基于类的代理，cglib代理。
+proxy-target-class：false 设置基于接口的代理，jdk代理，但如果目标没有实现接口，使用cglib代理。
+
+-------------------
+JoinPoint,ProceedingJoinPoint区别
+
+
+--------------------
+Declare接口覆盖
+---------------------
+切面---单例变成原型如何做。
+prethis
+---------------------
+AspectJ静态植入，编译时候植入。
+SpringAOP动态植入。
+----------------------
+如果继承自FactoryBean，spring会存2个对象。
+------------------------
+<beanName,bean>
+
+-------------------------
+Class-------class-----java
+Beandefinition----Bean----spring
+BeandefinitionHodler----(abd,beanName)
+-------------------------
+1，this()----reader（读取）,scan
+reader生成时RootBeanDefinition def = new RootBeanDefinition(ConfigurationClassPostProcessor.class);
+
+ConfigurationClassPostProcessor
+AutowiredAnnotationBeanPostProcessor
+CommonAnnotationBeanPostProcessor----@PostConstrutor在实例化之后
+internalPersistenceAnnotationProcessor
+EventListenerMethodProcessor
+DefaultEventListenerFactory
+
+
+
+a,scan扫描给外部手动调用用的，可以用来扫描包，把bean变成bd。
+b,但真正scan变量定义在this.reader = new AnnotatedBeanDefinitionReader(this);里做的，
+spring自己new了一个ClassPathBeanDefinitionScanner做的。
+
+
+2，生成bd，register-
+（把bean的描述放在beanDefinitionMap和beanDefinitionNames(List)当中。）
+register----reader.register(Config.class)-----this.beanFactory.registerBeanDefinition
+-----DefaultListableBeanFactory下的registerBeanDefinition
+
+				this.beanDefinitionMap.put(beanName, beanDefinition);
+				this.beanDefinitionNames.add(beanName);
+				removeManualSingletonName(beanName);
+
+"org.springframework.context.annotation.internalConfigurationAnnotationProcessor"
+"org.springframework.context.event.internalEventListenerFactory"
+"org.springframework.context.event.internalEventListenerProcessor"
+"org.springframework.context.annotation.internalAutowiredAnnotationProcessor"
+"org.springframework.context.annotation.internalCommonAnnotationProcessor"
+"myindexdao"
+
+3，
+prepareBeanFactory---准备classloader，bean表达式解释器-获取bean重的属性，对象和string转换。
+refresh()----会实例化spring容器。----prepareBeanFactory(beanFactory);
+		// Configure the bean factory with context callbacks.
+		beanFactory.addBeanPostProcessor(new ApplicationContextAwareProcessor(this));
+		beanFactory.ignoreDependencyInterface(EnvironmentAware.class);
+		beanFactory.ignoreDependencyInterface(EmbeddedValueResolverAware.class);
+		beanFactory.ignoreDependencyInterface(ResourceLoaderAware.class);
+		beanFactory.ignoreDependencyInterface(ApplicationEventPublisherAware.class);
+		beanFactory.ignoreDependencyInterface(MessageSourceAware.class);
+		beanFactory.ignoreDependencyInterface(ApplicationContextAware.class);
+		beanFactory.ignoreDependencyInterface(ApplicationStartupAware.class);
+
+这些bean后置处理器被放到spring容器中（在此之前，容器里已经放了bean的定义beanDefinitionMap），
+但是并没有立即执行。因为后置处理器是在bean实例化之后执行，此时bean还没有实例化。
+private final List<BeanPostProcessor> beanPostProcessors
+//        ApplicationContextAwareProcessor implements BeanPostProcessor---postProcessBeforeInitialization---invokeAwareInterfaces
+//        InitDestroyAnnotationBeanPostProcessor
+//        InstantiationAwareBeanPostProcessor
+//        CommonAnnotationBeanPostProcessor
+//        AutowiredAnnotationBeanPostProcessor
+//        BeanValidationPostProcessor
+//        AbstractAutoProxyCreator
+//        InitializingBean
+
+
+invokeBeanFactoryPostProcessors--------调用自己定义的或者spring定义的工厂后置处理器。还记得第一步生成reader时候，RootBeanDefinition里注册了ConfigurationClassPostProcessor，在这个时候调用。前面reader实例化注册6了bd，其中一个就是ConfigurationClassPostProcessor。
+1个beanFactoryPostProcessor(ConfigurationClassPostProcessor)，5个BeanPostProcessor。
+beanFactoryPostProcessors--bean工厂后置处理器，在bean创建之前，修改bean定义属性。
+在读取bean定义之后执行，bean创建之前执行。
+
+自己注册的几个Bean，外加上注册的1个beanFactoryPostProcessor ，5个BeanPostProcessor。spring循环对这个几个类遍历，对有@Configuration，@Component，@import注解的类解析。这时候生成了自己自定义的Config.class和ConfigurationClassPostProcessor。
+
+
+
+List<BeanDefinitionRegistryPostProcessor> currentRegistryProcessors = new ArrayList<>();
+currentRegistryProcessors.add(beanFactory.getBean(ppName, BeanDefinitionRegistryPostProcessor.class));
+
+org.springframework.context.annotation.internalConfigurationAnnotationProcessor----------在前面生成reader时候
+
+ConfigurationClassPostProcessor----代码的扫描,@import的注解等等。spring最重要的类，没有之一。
+public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPostProcessor,
+		PriorityOrdered, ResourceLoaderAware, ApplicationStartupAware, BeanClassLoaderAware, EnvironmentAware
+
+invokeBeanDefinitionRegistryPostProcessors(currentRegistryProcessors, registry, beanFactory.getApplicationStartup());
+
+postProcessBeanDefinitionRegistry
+
+else if (ConfigurationClassUtils.checkConfigurationClassCandidate(beanDef, this.metadataReaderFactory)) {
+
+---ConfigurationClassPostProcessor---
+isConfigurationCandidate
+
+parser.parse(candidates);
+
+parse(((AnnotatedBeanDefinition) bd).getMetadata(), holder.getBeanName());
+
+processConfigurationClass(new ConfigurationClass(metadata, beanName), DEFAULT_EXCLUSION_FILTER);
+
+doProcessConfigurationClass
+
+processImports(configClass, sourceClass, getImports(sourceClass), filter, true);
+String[] importClassNames = selector.selectImports(currentSourceClass.getMetadata());
+
+doProcessConfigurationClass
+
+processMemberClasses
+bean工厂自身是不处理注解。bean工厂后置处理器处理注解。所以前期就需要把ConfigurationClassPostProcessor定义放到容器中。
+------------------------------------
+1，用户BeanDefinitionRegistryPostProcessor
+2，内置ConfigurationClassPostProcessor
+
+refersh-----invokeBeanDefinitionRegistryPostProcessors----BeanDefinitionRegistryPostProcessor中postProcessBeanDefinitionRegistry-----
+-----ConfigurationClassPostProcessor----postProcessBeanDefinitionRegistry---
+processConfigBeanDefinitions---parser.parser---processConfigurationClass---doProcessConfigurationClass---this.componentScanParser.parse----
+scanner.doScan-----findCandidateComponents
+3,postProcessBeanDefinitionRegistry
+===================================
+自己写的后置处理器用@Compnonet,spring自己写的原代码里用add()添加
+
+---------------------------------------
+ImportSelector和DeferredImprotSelector（延迟载入）
+
+-------------------------
+容器就是一条条数据
+
+-------------------------
+Bean的扩展：
+FactoryBean
+Proxy
+AOP扩展
+IOC
+Aware
+BeanProcessor
+BeanFactoryProcessor
+----------------
+bytype
+byname
+constructor
+=================================
+
+
+=======================================
+Spring是先将Bean对象实例化【依赖无参构造函数】--->再设置对象属性的
+这三级缓存分别指：
+ singletonFactories ： 单例对象工厂的cache 
+ earlySingletonObjects ：提前暴光的单例对象的Cache 。【用于检测循环引用，与singletonFactories互斥】
+ singletonObjects：单例对象的cache
+
+因为加入singletonFactories三级缓存的前提是执行了构造器，所以构造器的循环依赖没法解决.
+--------------------------
+bd----singletonFactory（三级，）-----earlySingletonObjects（二级）-----singletonObjects(一级)-----getBean
+
+一个完整的对象包含两部分：当前对象实例化和对象属性的实例化。在Spring中，对象的实例化是通过反射实现的，而对象的属性则是在对象实例化之后通过一定的方式设置的。
+
+
+分析getSingleton()的整个过程，
+1，Spring首先从一级缓存singletonObjects中获取。如果获取不到，并且对象正在创建中，
+2，就再从二级缓存earlySingletonObjects中获取。
+3，如果还是获取不到且允许singletonFactories通过getObject()获取，就从三级缓存singletonFactory.getObject()(三级缓存)获取，如果获取到了则：
+从singletonFactories中移除，并放入earlySingletonObjects中。其实也就是从三级缓存移动到了二级缓存。
+
+
+A首先完成了初始化的第一步，并且将自己提前曝光到singletonFactories中，此时进行初始化的第二步，发现自己依赖对象B，此时就尝试去get(B)，发现B还没有被create，所以走create流程，B在初始化第一步的时候发现自己依赖了对象A，于是尝试get(A)，尝试一级缓存singletonObjects(肯定没有，因为A还没初始化完全)，尝试二级缓存earlySingletonObjects（也没有），尝试三级缓存singletonFactories，由于A通过ObjectFactory将自己提前曝光了，所以B能够通过ObjectFactory.getObject拿到A对象(虽然A还没有初始化完全，但是总比没有好呀)，B拿到A对象后顺利完成了初始化阶段1、2、3，完全初始化之后将自己放入到一级缓存singletonObjects中。此时返回A中，A此时能拿到B的对象顺利完成自己的初始化阶段2、3，最终A也完成了初始化，进去了一级缓存singletonObjects中，而且更加幸运的是，由于B拿到了A的对象引用，所以B现在hold住的A对象完成了初始化。
+
+
+
+
+Spring能够轻松的解决属性的循环依赖正式用到了三级缓存，在DefaultSingletonBeanRegistry 中，有着3个map。
+    private final Map<String, Object> singletonObjects = new ConcurrentHashMap(256);
+    private final Map<String, ObjectFactory<?>> singletonFactories = new HashMap(16);
+    private final Map<String, Object> earlySingletonObjects = new HashMap(16);
+
+		synchronized (this.singletonObjects) {
+			this.singletonObjects.put(beanName, singletonObject);
+			this.singletonFactories.remove(beanName);
+			this.earlySingletonObjects.remove(beanName);
+			this.registeredSingletons.add(beanName);
+		}
+
+
+protected Object getSingleton(String beanName, boolean allowEarlyReference) {
+    Object singletonObject = this.singletonObjects.get(beanName);
+    if (singletonObject == null && isSingletonCurrentlyInCreation(beanName)) {
+        synchronized (this.singletonObjects) {
+            singletonObject = this.earlySingletonObjects.get(beanName);
+            if (singletonObject == null && allowEarlyReference) {
+                ObjectFactory<?> singletonFactory = this.singletonFactories.get(beanName);
+                if (singletonFactory != null) {
+                    singletonObject = singletonFactory.getObject();
+                    this.earlySingletonObjects.put(beanName, singletonObject);
+                    this.singletonFactories.remove(beanName);
+                }
+            }
+        }
+    }
+    return (singletonObject != NULL_OBJECT ? singletonObject : null);
+-------------------
+解析Config.java---得到所有@component的db-----处理所有的@Import---improtSelector
+
+用BeanDefinitionRegistryPostProcessor后置处理器执行下面这个，加入到bd中：
+1,普通类-------普通类在完成扫描之后，立即完成注册registerBeanDefinition到map中。
+@Componemt----BeanDifination的构造方法-----bd-----普通类在完成扫描之后，立即完成注册registerBeanDefinition到map中。
+2,import 普通类-------放到configrationClasses然后再注册 loadbean
+3,import selector-------放到configrationClasses然后再注册 loadbean
+4,registrar----registar.registerBeanDefinitions，然后再注册
+（之前自己写的例子MyRegistry implements ImportBeanDefinitionRegistrar）
+----------------------
+ConfigurationClassPostProcessor
+BeanDefinitionRegistryPostProcessor
+BeanFactoryPostProcessor
+MyFactoryProcessor
+
+------------------
+class---proxy---bd---bean
+通过目标对象产生的是原始类---产生多个，每次都new。
+通过proxy类----产生1个，单例----通过对方法过滤，过滤的时候就生成一个bean--factory.getBean()----bean
+通过代理对象获得BeanFactory
+enhancer.enhance------newEnhancer----EnhancedConfiguration extends BeanFactoryAware----setBeanFactory
+----enhancer.setCallbackFilter(CALLBACK_FILTER);
+----CALLBACK_FILTER = new ConditionalCallbackFilter(CALLBACKS);
+
+----new BeanMethodInterceptor(),
+----new BeanFactoryAwareMethodInterceptor(),
+
+-------------------
+enhanceConfigurationClasses(beanFactory);
+
+-----------------------
+判断是否被代理过，看有没有被添加接口。
+
+--------------
+if (isCurrentlyInvokedFactoryMethod(beanMethod)) {
+
+else
+resolveBeanReference
+---------------
+方法加static是原型的。
+----------------
+if(true)proxy.invokeSuper()
+else beanFactory.getBean
+
+Object beanInstance = (useArgs ? beanFactory.getBean(beanName, beanMethodArgs) :
+----------------
+regularpostProcessors----放的自定义的BeanFactoryPostProcessor
+------------
+registar比importselector更强大。
+
+----------
+bd---bean实例化---beanpostProcessor---init---property
+-----------
+基本上一种注解都有一种对应的后置处理器对它进行处理。
+
+------------------
+initMessageSource();
+
+============================
+
+spring实例化流程的核心。在此之前bean并没有实例子化。
+finishBeanFactoryInitialization(beanFactory);
+------preInstantiateSingletons
+1，isFactoryBean(beanName)
+2，普通的bean，getBean(beanName);--doGetBean---
+if (mbd.isSingleton()) {
+sharedInstance = getSingleton(beanName
+--------	singletonObject = singletonFactory.getObject();
+这地方获得了一个代理对象，bd的代理对象。说明之前的后置处理器已经执行完，后置处理器把原生对象转化成代理对象。
+
+
+1，getSingleton---
+2，createBean
+doCreateBean
+1,createBeanInstance-------
+a,factroymethod---instantiateUsingFactoryMethod(beanName, mbd, args);
+b,有参----autowireConstructor(beanName, mbd, null, null);
+c,无参----instantiateBean(beanName, mbd);
+2,addSingletonFactory
+
+populateBean填充属性---废弃了---用postProcessPropertyValues填充属性。
+---用2个后置处理器填充，一个CommonAnnotaitonBeanPostProcessor（@PostConstruct@PreDestroy），一个AutowiredAnnotationBeanPostProcessor
+instantiateBean
+beanInstance = getInstantiationStrategy().instantiate(mbd, beanName, this);
+1，getInstantiationStrategy
+2，SimpleInstantiationStrategy----instantiate
+---onstructorToUse = clazz.getDeclaredConstructor();
+BeanUtils.instantiateClass(constructorToUse);
+ctor.newInstance(argsWithDefaultValues);
+
+
+执行spring种所有的后置处理器。aop在这里处理。
+-----exposedObject = initializeBean(beanName, exposedObject, mbd);
+这地方终于变成了代理对象。
+applyBeanPostProcessorsBeforeInitialization
+invokeInitMethods(beanName, wrappedBean, mbd);//@PostConstructor, implements InitialBean
+applyBeanPostProcessorsAfterInitialization
+
+		for (BeanPostProcessor processor : getBeanPostProcessors()) {
+			Object current = processor.postProcessAfterInitialization(result, beanName);
+			if (current == null) {
+				return result;
+			}
+			result = current;
+		}
+经过8个处理器
+
+postProcessAfterInitialization----
+AbstractAutoProxyCreator
+Object proxy = createProxy(bean.getClass(), beanName, specificInterceptors, new SingletonTargetSource(bean));
+proxyFactory.getProxy(classLoader);
+createAopProxy().getProxy(classLoader);
+return Proxy.newProxyInstance(classLoader, this.proxiedInterfaces, this);
+
+--------------------
+1，createBeanInstance对象被new出来，不存在任何集合中。
+		synchronized (this.singletonObjects) {
+			if (!this.singletonObjects.containsKey(beanName)) {
+				this.singletonFactories.put(beanName, singletonFactory);
+				this.earlySingletonObjects.remove(beanName);
+				this.registeredSingletons.add(beanName);
+			}
+		}
+2，singletonFactories ： 单例对象工厂的cache 
+3，earlySingletonObjects ：提前暴光的单例对象的Cache 。【用于检测循环引用，与singletonFactories互斥】----主要用来后面类型匹配，没其他作用。
+4，singletonObjects：单例对象的cache
+
+
+==================
+
+
+AnnotationAwareAspectJAutoProxyCreator把原生对象变成代理对象。
+
+
+--------------
+①：createBeanInstance：实例化，其实也就是 调用对象的构造方法实例化对象---
+
+②：populateBean：填充属性，这一步主要是多bean的依赖属性进行填充
+
+③：initializeBean：调用spring xml中的init() 方法。@PostConstructor,implements InitialBean
+
+---------------
+1，如果自己写了2个构造函数，因为spring无法决定用哪一个，认为没有构造函数。
+2，如果自己提供1个有参的构造函数，则有构造函数。
+3，其他情况待验证。
+else if (rawCandidates.length == 1 && rawCandidates[0].getParameterCount() > 0) {
+------------------
+自动装配不会装配Class类和String类。
+自动装配模型不等于自动装配技术。
+
+
+no--AUTOWIRE_NO，默认，通过bytype技术。没有注解@Autowired时候。必须有set方法。
+byname--AUTOWIRE_BY_NAME
+bytype--AUTOWIRE_BY_TYPE，通过类型装配和bytype是两回事。
+constructor--AUTOWIRE_CONSTRUCTOR
+------createBeanInstance
+Constructor<?>[] ctors = determineConstructorsFromBeanPostProcessors(beanClass, beanName);
+autowireConstructor
+---------------------
+经过beanA构造函数的被引用的beanB，无论有没有加@Autowired等，还是存在于beanA构造函数参数里的beanB，都是属于同一个被spring容器管理的beanB。
+----------------------
+DefaultSingletonBeanRegistry----
+protected Object getSingleton(String beanName, boolean allowEarlyReference) {
+
+
+
+0，在idea项目根目录文件夹，右键新建一个module，选上create from archetype，选上maven-archetype-webapp。
+45分钟19秒。
+1，启动文件，Edit Configurations。tomcat7:run。这种插件方式启动不推荐。
+2，listener(xml或者注解，现在实现WebApplicationInitialier,Tomcat就能执行)---filter---servlet。
+3，初始化spring上下文。
+4，添加spring servlet。
+（xm或者@Webservlet，代码DispatcherServlet）
+------------------------------------------------
+tomcat底层搜索ServletContainerInitializer
+/Users/wuxiaotian/code/myproject/springmvc/resources/META-INF/services/javax.servlet.ServletContainerInitializer
+新建文件javax.servlet.ServletContainerInitializer，里面添加com.mygroup.testspring.MyInitializer内容。
+-----------
+
+------------
+内置tomcat。
+零xml。spring.xml,mvc.xml,web.xml---spring.xml,mvc.xml用javaconfig去掉,web.xml用servlet mapinfo实现去掉。
+自动配置。非自动装配。
+springboot启动流程--spring ApplicationEvent---java事件模型---观察者模式。
+springboot运维。
+
+-------------
+A{
+B b;
+}
+被观察者A拥有观察者B。当被观察者A发生事件时候，通知观察者B。
+
+--------------
+装饰，桥接，代理，3者很像。
+ApplicationEvent
+
+mvn clean install -DskipTests -Pfast
+mvn clean install -Dmaven.test.skip=true -Pfast
+
+-------------------
+
+request---dispatchservlet---httpservlet(doGet)---process---doservice--hm.handle()--doinvoke-方法调用(反射，类名方法名)---controller
+
+tomcat启动，spring容器启动（IOC环境初始化），web环境初始化。
+Map</index，index()>----得到index方法，反射拿出来。
+tomcat启动过程中，会调用DispatcherServlet#init，初始化controller和index映射。
+
+---------------------
+1,@Controller
+2,implements Controller
+
+3种handlermapping---getHandler()
+SimpleURL
+HttpRequest
+BeanName
+
+</index,object>
+</index,method>
+
+dispatchservlet.java
+HandleMapping-------getHandller
+	protected void initStrategies(ApplicationContext context) {
+		initMultipartResolver(context);
+		initLocaleResolver(context);
+		initThemeResolver(context);
+		initHandlerMappings(context);
+		initHandlerAdapters(context);
+		initHandlerExceptionResolvers(context);
+		initRequestToViewNameTranslator(context);
+		initViewResolvers(context);
+		initFlashMapManager(context);
+	}
+
+======================================================
+
+return new SpringApplication(primarySources).run(args);
+
+1，new---
+
+
+		this.bootstrapRegistryInitializers = new ArrayList<>(
+				getSpringFactoriesInstances(BootstrapRegistryInitializer.class));
+		setInitializers((Collection) getSpringFactoriesInstances(ApplicationContextInitializer.class));
+		setListeners((Collection) getSpringFactoriesInstances(ApplicationListener.class));
+		this.mainApplicationClass = deduceMainApplicationClass();
+
+扫描各个jar包下的spring.factories
+
+spring.factories---
+BootstrapRegistryInitializer
+ApplicationContextInitializer
+ApplicationListener
+
+
+this.bootstrapRegistryInitializers
+BootstrapRegistryInitializer.class------
+instances = {ArrayList@1651}  size = 3
+ 0 = {RefreshBootstrapRegistryInitializer@1734} 
+ 1 = {TextEncryptorConfigBootstrapper@1735} 
+ 2 = {EurekaConfigServerBootstrapper@1736} 
+
+this.initializers
+ApplicationContextInitializer.class------
+instances = {ArrayList@1756}  size = 8
+ 0 = {DelegatingApplicationContextInitializer@1760} 
+ 1 = {SharedMetadataReaderFactoryContextInitializer@1761} 
+ 2 = {ContextIdApplicationContextInitializer@1762} 
+ 3 = {ConfigurationWarningsApplicationContextInitializer@1763} 
+ 4 = {RSocketPortInfoApplicationContextInitializer@1764} 
+ 5 = {ServerPortInfoApplicationContextInitializer@1765} 
+ 6 = {ConditionEvaluationReportLoggingListener@1766} 
+ 7 = {ContextFunctionCatalogInitializer@1767} 
+
+this.listeners
+ApplicationListener.class
+instances = {ArrayList@1841}  size = 11
+ 0 = {BootstrapApplicationListener@1845} 
+ 1 = {LoggingSystemShutdownListener@1846} 
+ 2 = {EnvironmentPostProcessorApplicationListener@1847} 
+ 3 = {AnsiOutputApplicationListener@1848} 
+ 4 = {LoggingApplicationListener@1849} 
+ 5 = {BackgroundPreinitializer@1850} 
+ 6 = {DelegatingApplicationListener@1851} 
+ 7 = {RestartListener@1852} 
+ 8 = {ParentContextCloserApplicationListener@1853} 
+ 9 = {ClearCachesApplicationListener@1854} 
+ 10 = {FileEncodingApplicationListener@1855} 
+
+
+
+
+ApplicationContextInitializedEvent
+ApplicationEnvironmentPreparedEvent
+ApplicationFailedEvent
+ApplicationPreparedEvent
+ApplicationReadyEvent
+ApplicationStartedEvent
+ApplicationStartingEvent
+EventPublishingRunListener
+SpringApplicationEvent
+
+
+debug调试时候也可以用这个技巧evluate value，
+StackTraceElement[] stackTrace = new RuntimeException().getStackTrace();
+
+
+推断servlet还是webflux
+推断入口main类。用手动抛出异常，看含抛出异常有main方法的类。（含有多个main方法时候）
+	private Class<?> deduceMainApplicationClass() {
+		try {
+			StackTraceElement[] stackTrace = new RuntimeException().getStackTrace();
+			for (StackTraceElement stackTraceElement : stackTrace) {
+				if ("main".equals(stackTraceElement.getMethodName())) {
+					return Class.forName(stackTraceElement.getClassName());
+				}
+			}
+		}
+		catch (ClassNotFoundException ex) {
+			// Swallow and continue
+		}
+		return null;
+	}
+
+
+
+上面的代码是new操作，后面看run操作。
+return new SpringApplication(primarySources).run(args);
+
+2，run
+
+SpringApplicationRunListeners listeners = getRunListeners(args);
+得到SpringApplicationRunListener.class,
+
+这个地方要debug时候才能看到具体值。这也是一个调试看代码的小技巧。---
+EventPublishingrunListener里面包含了
+一个广播器private final SimpleApplicationEventMulticaster initialMulticaster;。
+
+EventPublishingrunListener的构造函数里把前面的11个ApplicationListener.class被放到这个SimpleApplicationEventMulticaster广播器里。
+
+广播器发布事件：
+applicationContext.publishEvent(new MailEvent(applicationContext)----
+getApplicationEventMulticaster().multicastEvent(applicationEvent, eventType);
+
+public void multicastEvent(final ApplicationEvent event, @Nullable ResolvableType eventType) {
+	for (ApplicationListener<?> listener : getApplicationListeners(event, type)) {
+			if (executor != null) {
+				executor.execute(() -> invokeListener(listener, event));
+			}
+			else {
+				invokeListener(listener, event);
+			}
+		}
+
+----doInvokeListener-----listener.onApplicationEvent(event);
+
+
+
+listeners.starting(bootstrapContext, this.mainApplicationClass);
+
+	@Override
+	public void starting(ConfigurableBootstrapContext bootstrapContext) {
+		this.initialMulticaster.multicastEvent(new ApplicationStartingEvent(bootstrapContext, this.application, this.args));
+	}
+
+EventPublishingrunListener----里面各种事件。
+
+
+继续发布一个事件
+ConfigurableEnvironment environment = prepareEnvironment(listeners, bootstrapContext, applicationArguments);
+
+printBanner
+
+			context = createApplicationContext();
+			context.setApplicationStartup(this.applicationStartup);
+			prepareContext(bootstrapContext, context, environment, listeners, applicationArguments, printedBanner);
+			refreshContext(context);
+
+AnnotationConfigServletWebServerApplicationContext
+
+
+在初始化springboot容器过程中refreshContext(context)初始化了tomcat容器。
+
+Tomcat tomcat = new Tomcat();
+getWebServer:192, TomcatServletWebServerFactory (org.springframework.boot.web.embedded.tomcat)
+createWebServer:182, ServletWebServerApplicationContext (org.springframework.boot.web.servlet.context)
+onRefresh:160, ServletWebServerApplicationContext (org.springframework.boot.web.servlet.context)
+refresh:577, AbstractApplicationContext (org.springframework.context.support)
+refresh:145, ServletWebServerApplicationContext (org.springframework.boot.web.servlet.context)
+refresh:730, SpringApplication (org.springframework.boot)
+refreshContext:412, SpringApplication (org.springframework.boot)
+run:302, SpringApplication (org.springframework.boot)
+run:1301, SpringApplication (org.springframework.boot)
+run:1290, SpringApplication (org.springframework.boot)
+main:23, MyprojectApplication (com.mygroup.myproject)
+
+
+DispatcherServelt----是springboot里自动配置完成的，而不是像spring中new一个，记得之前写的demo，然后把它设置给tomcat。
+
+
+-------------
+https://docs.spring.io/spring-boot/docs/current/reference/html/
+https://docs.spring.io/spring-boot/docs/current/reference/html/auto-configuration-classes.html#auto-configuration-classes
+spring-boot自动配置
+------------------
+@SpringBootApplication---@EnableAutoConfiguration---@Import(AutoConfigurationImportSelector.class)
+selectImports(AnnotationMetadata annotationMetadata) {
+getAutoConfigurationEntry
+getCandidateConfigurations
+List<String> configurations = SpringFactoriesLoader.loadFactoryNames(getSpringFactoriesLoaderFactoryClass(),
+		getBeanClassLoader());
+
+loadSpringFactories-----spring.factories指定了很多配置类
+----------------------
+ConditionalOnBean
+ConditionalOnClass
+ConditionalOnCloudPlatform
+ConditionalOnExpression
+ConditionalOnJava
+ConditionalOnJndi
+ConditionalOnMissingBean
+ConditionalOnMissingClass
+ConditionalOnNotWebApplication
+ConditionalOnProperty
+ConditionalOnResource
+ConditionalOnSingleCandidate
+ConditionalOnWarDeployment
+ConditionalOnWebApplication
+
+EmbeddedWebServerFactoryCustomizerAutoConfiguration---
+@ConditionalOnWebApplication
+@EnableConfigurationProperties
+---@Import(EnableConfigurationPropertiesRegistrar.class)
+class EnableConfigurationPropertiesRegistrar implements ImportBeanDefinitionRegistrar {
+
+----------
+内部调用走eureka
+外部调用走gateway
+
+---------------------
+日志门面（接口）：
+jcl---Apache的common logging----漏洞---太垃圾被slf4j替代了。
+slf4j
+jboss-logging--jboss狭窄
+
+日志实现：
+jul---jdk自带的logging，简陋
+log4j--太过于落后----------漏洞
+logback
+log4j2--太过于先进
+============
+jcl可以用jul或者log4j实现。
+
+spring4---old-jcl----log4j
+jcl几个log列表，有顺序的。如果加入依赖包，这个log4j的就会class就会被编译创建。
+Classloader.loadclass就能找到这个class，然后通过反射创建这个logger。
+如果不存在，就会抛出异常，返回null，进行第2次循环，找下一个，直到找到为止。
+
+srping5----new-jcl----jul
+默认是JUL，是pring5把jcl逻辑改了。
+
+------------
+intilalBean里的
+spring利用afterPropertiesSet初始化mybatis。
+checkDaoConfig()
+
+1，spring5 +mybatis+log4j没有日志。---jul
+jul默认打印info级别的日志。
+
+//通过BeanDeinition生成一个Bean，而不是之前的@Component等
+spring通过FactoryBean生成代理对象，把mybatis生成对象Mapper放到spring容器中bean。
+代理对象用Class类型，可以接受所有的Class类型。
+结合registar，通过BeanDeinition生成一个FactoryBean，
+FactroyBean里可以传递各种各样的Class，包括usermapper。
+
+beandefinition1.setBeanClass(FactoryBean);
+beandefinition1.addConstructor(usermapper.class)
+beanFactory.add(usermapper.class, beandefinition1);
+
+这里注意beanFactory和FactoryBean的区别。
+
+
+ClassPathMapperScanner.java
+----------------------------------------
+重要：
+MapperFactoryBean继承SqlSessionDaoSupport，里面有个setSessionFactory(SqlSessionFactory)
+---这地方就是推断构造函数---设置成用户自定义bean的SqlSessionFactory---SqlSession成员生成好了。
+
+mapperscan扫描到mybatis定义的mapper的class，用mapperfactorybean封装，注入到spring容器。
+然后setSessionFactoryBean注入用户自定义的SessionFactoryBean，然后MapperFactoryBean.getObject(),
+getSqlSession.getMapper(mapper)---前面实spring-mybatis代码，从这里开始后面就跑到mybatis代码里了。
+然后就是mybatis代码里的mapperProxyFactory.newInstance()
+
+
+老版本ImportRegistrar---scanner---注册bd
+新版本ImportRegistrar---注册MapperScannerConfiguration(是一个bean工厂后置处理器)---扫描。
+这样可以不用@MapperScan注解了，
+可以在AppConfig.java用代码@Bean+ MapperScannerConfiguration指定扫描路径了。
+
+
+----------------------------------------
+DataSource
+SqlSessionFactoryBean---SqlSessionFactory---SqlSession---Mapper
+-------------
+
+public final class LogFactory {
+    tryImplementation(LogFactory::useSlf4jLogging);
+    tryImplementation(LogFactory::useCommonsLogging);
+    tryImplementation(LogFactory::useLog4J2Logging);
+    tryImplementation(LogFactory::useLog4JLogging);
+    tryImplementation(LogFactory::useJdkLogging);
+    tryImplementation(LogFactory::useNoLogging);
+
+
+Mapper---InvocationHandler---MapperProxy.invoke
+
+MapperMethodInvoker
+mapperMethod.execute(sqlSession, args);
+MapperMethod
+sqlSession.selectOne(command.getName(), param);
+代理对象只能看到invokcationHandler
+this.sqlSessionProxy.selectOne(statement, parameter);
+SqlSessionTemplate.java--spring扩展mybatis的代码，进入的是代理类。
+--在org.mybatis.spring包下。
+
+closeSqlSession(sqlSession, SqlSessionTemplate.this.sqlSessionFactory);
+
+
+2，mybatis+log4j有日志。
+mybatis---debug级别。
+
+this.sqlSessionProxy.selectOne(statement, parameter);
+进入的是真实的类，不是代理类。DefaultSqlSession类。
+--在org.mybatis自身包下。查询完不会closeSqlSession。
+
+----------
+如果一个项目同时有jcl和slf4j-logback路线。
+可以通过一个桥接器jcl-over-slf4j强制jcl走slf4j的路线（即使jcl已经有了log4j这种实现）。
+
+如果spring没有用jcl，直接用log4j,同时用了slf4j-logback路线。
+可以用另外一个桥接器log4j-over-slf4j。
+
+----------------------------
+绑定器是门面接口和实现之间的概念。
+slf4j通过绑定器比如slf4j-jdk14绑定到jul。slf4j-log4j12绑定到log4j。还可以绑定到logback，log4j2等。
+
+slf4j的jar包里已经包含了log4j的jar包，所以maven里只要引入sfl4j-api和对应的绑定器jar包就行。
+slf4j里logback没有包含，所以用slf4j需要引入绑定器+实现jar包。
+
+------------------------
+注意帮定器和桥接器又可能自带日志的实现。引入jar包依赖时候要注意。
+
+------------------------
+slf4j------
+log4j
+logback----
+log4j2
+这4个作者为同一个人。
+================
+mybatis打印sql
+配置里加上，必须为debug。
+logging.level.com.mygroup.myproject.mapper=debug
+main()方法上加这句。
+org.apache.ibatis.logging.LogFactory.useSlf4jLogging();
+----------------
+另外一种方法：
+org.apache.ibatis.session.Configration c= new org.apache.ibatis.session.Configration();
+c.setLogImpl(org.apache.ibatis.logging.slf4j.Slf4jImpl.class);
+sqlSessionFactoryBean.setCongfigration(c);
+
+Log对象比如在mybatis代理对象之前生成。
+-------------------
+mybatis单独使用查询，执行3次同样的查询，只会打印1次sql，说明sql只执行一次，一级缓存生效。
+如果mybtis结合spring使用，会打印3次，一级缓存失效。spring会把sqlSession关掉，所以失效。
+一级缓存鸡肋，和spring整合就会失效。多个线程不共享。
+二级缓存。多个线程共享的。@CacheNamespace---基于命名空间里。同样鸡肋。
+查询query
+更新update
+查询query---值没有更新。
+这里有个坑，query和update必须在同一个类里（由@CacheNamespace注解的Mapper类）。
+实际现实中自己可以这样保证。但是多人开发的时候，谁能确保别人不调用。
+所以不如用redis缓存。
+
+
+
+
+
+-------------
+spring boot把DispatcherServlet放到Spring容器里面。
+spring mvc把Spring容器放到DispatcherServlet（web）。
+--------------
+java---javac---.class---classload类加载器（defineClass这个方法）----java对象
+
+defineClass不仅会把class文件加载为一个class文件，还会把它存到缓存里去。
+
+bootstrapClassloader(c++,c)写的
+ExtClassloader：类扩展加载器，ext包下的文件。
+ApplicationClassloader系统上下文环境类的文件。
+CustomClassloader
+
+缓存引用findLoadedClass，第二次加载会直接从缓存里取。热部署就是要打破这个规则，不走缓存，重新加载。
+同一个class文件被不同classload加载是不同类型的。
+A a=classloadA.load
+A b=classloadB.load
+a=b(报错)
+
+同一个classloader里面只会存在一个相同名字的class文件。
+
+x->c->b->a->b->c
+保证class文件在系统中只有一份。
+核心的class文件不能被篡改。
+
+
+全盘委托加载器：用于new关键字用哪个类加载器。默认是由sun.misc.Launcher$AppClassLoader加载的。
+比如new Test()关键字语句在main方法中，
+而main所在的这个类MyClassLoader，是由sun.misc.Launcher$AppClassLoader加载的。
+
+
+自己写的类加载器必须这样调用，生成对象，并invoke。
+             MyClassLoader myClassLoader = new MyClassLoader(rootPath,rootPath);
+             Class<?> aClass = myClassLoader.loadClass("com.mygroup.myclassloader.Test");
+             aClass.getMethod("test").invoke(aClass.newInstance());
+
+------------------------------------
+SpringApplication:
+判断当前应用环境是web还是java还是webflux（通过是否有某个class判断）。
+初始化listener，ApplicationContexInitializer
+推断主配置启动类（抛出异常方法调栈）
+
+----------------------------------
+web.xml
+springmvc.xml
+applicationContext.xml
+零配置原理：javaconfig
+----------------
+DisPatcherServlet 
+
+--------------
+onStartUp
+
+-----------------
+jar main
+先读取配置，才能启动servlet容器。
+
+war-》tomcat webapp目录
+先启动tomcat
+再读取配置。
+
+-------------
+加载启动类就再prepareContext里面
+-----------
+springboot SPI
+
+/**
+*@ClassName: ${NAME}
+*@Description: ${description}
+*@Author 吴小田
+*@Date ${DATE}
+*
+*/
+
+
+======================
+springboot热部署：devtools
+代码流程：
+RestartApplicationListener.java
+onApplicationStartingEvent()
+Restarter.initialize
+localInstance.initialize
+
+1，immediateRestart();主线程退出SilentExitExceptionHandler.exitCurrentThread();
+2，子线程继续跑
+getLeakSafeThread().callAndWait(() -> {
+				start
+start方法
+--doStart
+ClassLoader classLoader = new RestartClassLoader(this.applicationClassLoader, urls, updatedFiles);
+relaunch(classLoader)
+RestartLauncher--run()
+
+Class<?> mainClass = Class.forName(this.mainClassName, false, getContextClassLoader());
+Method mainMethod = mainClass.getDeclaredMethod("main", String[].class);
+mainMethod.invoke(null, new Object[] { this.args });
+子线程又重启开启了main方法。此时springboot类加载器已经切换成自定义的加载器this.applicationClassLoader。
+
+------------------
+spring.factories
+自己写包的话，需要实现某个功能，就把value添加到下面对应的key后面。
+# Application Initializers
+org.springframework.context.ApplicationContextInitializer=\
+
+# Application Listeners
+org.springframework.context.ApplicationListener=\
+
+# Auto Configure
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+
+
+# Environment Post Processors
+org.springframework.boot.env.EnvironmentPostProcessor=\
+
