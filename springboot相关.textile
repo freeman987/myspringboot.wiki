@@ -1,0 +1,362 @@
+当开始创建A对象时，实例化后，添加一步三级缓存，针对属性赋值，因为此时还没有B对象的实例，所以在获取到A对象的B属性的值的ref引用对象B，触发创建B对象的创建，因此在B对象实例化后，在属性赋值时，获取到A属性的ref引用对象，而因为之前A对象已经完成实例化，并且添加到了三级缓存中，所以在B属性创建设置A属性时，因为此时A属性正在被创建，所以可以从第三级缓存中获取到值A，同时把获取到的值A添加到二级缓存中，同时删除第三级缓存的A对象。
+
+对B对象来说其实就是一个完整的单例Bean实例,因此再次getSingleton Bean B时候会有一个判断，如果有一个新的完成的B单例Bean则会添加到一级缓存中。
+
+在创建B对象中已经能获取到A属性值（半成品），所以B对象可以完成赋值状态，变成一个完整的B对象的实例。所以当新的单例对象生成会再调用addSingleton方法添加到一级缓存中，同时删除 二级 三级缓存的值，所以回过头来接着 A对象获取B属性值的时候已经能在一级缓存中获取到。所以也就可以完成属性赋值，自此循环依赖完全打开。
+
+-----------------------------
+实例化，注入属性，初始化。
+二级缓存的是代理对象A，在B注入属性的时候。
+
+
+我们对A进行了AOP代理的话，那么此时getEarlyBeanReference将返回一个代理后的对象，而不是实例化阶段创建的对象，这样就意味着B中注入的A将是一个代理对象而不是A的实例化阶段创建后的对象。
+
+在完成初始化后，Spring又调用了一次getSingleton方法，这一次传入的参数又不一样了，false可以理解为禁用三级缓存，前面图中已经提到过了，在为B中注入A时已经将三级缓存中的工厂取出，并从工厂中获取到了一个对象放入到了二级缓存中，所以这里的这个getSingleton方法做的时间就是从二级缓存中获取到这个代理后的A对象。
+
+
+在使用了三级缓存的情况下为A创建代理的时机是在B中需要注入A的时候，然后放到二级缓存里去。
+
+
+当A、B两个类发生循环引用时，在A完成实例化后，就使用实例化后的对象去创建一个对象工厂，并添加到三级缓存中，如果A被AOP代理，那么通过这个工厂获取到的就是A代理后的对象，如果A没有被AOP代理，那么这个工厂获取到的就是A实例化的对象。
+
+-------------------------------
+
+与此同时，我们应该知道，Spring在创建Bean的过程中分为三步
+
+实例化，对应方法：AbstractAutowireCapableBeanFactory中的createBeanInstance方法
+
+属性注入，对应方法：AbstractAutowireCapableBeanFactory的populateBean方法
+
+初始化，对应方法：AbstractAutowireCapableBeanFactory的initializeBean
+
+
+
+singletonObjects，一级缓存，存储的是所有创建好了的单例Bean
+earlySingletonObjects，完成实例化，但是还未进行属性注入及初始化的对象
+singletonFactories，提前暴露的一个单例工厂，二级缓存中存储的就是从这个工厂中获取到的对象
+
+=================================
+
+Spring AOP就是基于动态代理的，如果要代理的对象，实现了某个接口，那么Spring AOP会使用JDK Proxy，去创建代理对象，而对于没有实现接口的对象，就无法使用 JDK Proxy 去进行代理了，这时候Spring AOP会使用Cglib ，这时候Spring AOP会使用 Cglib 生成一个被代理对象的子类来作为代理，如下图所示
+
+----------------------------
+
+如果我们想让secrect 这个字段不被持久化，也就是不被数据库存储怎么办？我们可以采用下面几种方法：
+static String transient1; // not persistent because of static
+final String transient2 = “Satish”; // not persistent because of final
+transient String transient3; // not persistent because of transient
+@Transient
+String transient4; // not persistent because of @Transient
+
+----------------------------
+    @ResponseStatus(value= HttpStatus.BAD_REQUEST)//不加这个注解，默认所有的都是200
+----------------------------------------
+Bean 容器找到配置文件中 Spring Bean 的定义。
+
+Bean 容器利用 Java Reflection API 创建一个Bean的实例。
+
+如果涉及到一些属性值 利用 set()方法设置一些属性值。
+
+如果 Bean 实现了 BeanNameAware 接口，调用 setBeanName()方法，传入Bean的名字。
+
+如果 Bean 实现了 BeanClassLoaderAware 接口，调用 setBeanClassLoader()方法，传入 ClassLoader对象的实例。
+
+如果Bean实现了 BeanFactoryAware 接口，调用 setBeanClassLoader()方法，传入 ClassLoade r对象的实例。
+
+与上面的类似，如果实现了其他 *.Aware接口，就调用相应的方法。
+
+如果有和加载这个 Bean 的 Spring 容器相关的 BeanPostProcessor 对象，执行postProcessBeforeInitialization() 方法
+
+如果Bean实现了InitializingBean接口，执行afterPropertiesSet()方法。
+
+如果 Bean 在配置文件中的定义包含 init-method 属性，执行指定的方法。
+
+如果有和加载这个 Bean的 Spring 容器相关的 BeanPostProcessor 对象，执行postProcessAfterInitialization() 方法
+
+当要销毁 Bean 的时候，如果 Bean 实现了 DisposableBean 接口，执行 destroy() 方法。
+
+当要销毁 Bean 的时候，如果 Bean 在配置文件中的定义包含 destroy-method 属性，执行指定的方法。
+
+--------------------------------------
+
+实例化：是对象创建的过程。比如使用构造方法new对象，为对象在内存中分配空间。
+
+初始化：是为对象中的属性赋值的过程
+
+
+描述一下Spring Bean的生命周期?
+1、解析类得到BeanDefinition 
+2、如果有多个构造方法，则要推断构造方法 
+3、确定好构造方法后，进行实例化得到一个对象 
+4、对对象中的加了@Autowired注解的属性进行属性填充
+ 5、回调Aware方法，比如BeanNameAware，BeanFactoryAware 
+6、调用BeanPostProcessor的初始化前的方法
+7、调用初始化方法 
+8、调用BeanPostProcessor的初始化后的方法，在这里会进行AOP 
+9、如果当前创建的bean是单例的则会把bean放入单例池 
+
+10、使用bean 
+11、Spring容器关闭时调用DisposableBean中destory()方法
+--------------------
+前端控制器dipatcherServlet----HandlerMapping 处理器映射器----后端控制器controller
+------------------------------------
+Spring Boot 自动配置原理?
+@Import + @Configuration + Spring spi
+ 图灵学院
+自动配置类由各个starter提供，使用@Configuration + @Bean定义配置类，放到META- INF/spring.factories下
+使用Spring spi扫描META-INF/spring.factories下的配置类 使用@Import导入自动配置类
+------------------------------------
+如何理解 Spring Boot 中的 Starter
+使用spring + springmvc使用，如果需要引入mybatis等框架，需要到xml中定义mybatis需要的bean
+starter就是定义一个starter的jar包，写一个@Configuration配置类、将这些bean定义在里面，然后在 starter包的META-INF/spring.factories中写入该配置类，springboot会按照约定来加载该配置类
+开发人员只需要将相应的starter包依赖进应用，进行相应的属性配置(使用默认配置时，不需要配 置)，就可以直接进行代码开发，使用对应的功能了，比如mybatis-spring-boot--starter，spring- boot-starter-redis
+--------------------------------------
+
+
+
+------------------------------------
+1,pom文件引入包。
+2，启动类注解。
+3，application配置文件。
+4，config.java文件@Bean。
+5，代码引用。
+
+
+===========================================
+GlobalHandler和事务AOP并不冲突。
+代码发生了异常，事务AOP照样回滚。回滚之后，之前的异常显示给用户是非常不友好的，这是就需要GlobalHandler对异常处理，返回给用户一些友好的提示。
+
+所有的地方有异常尽管抛，这里集中处理。
+
+  @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler(value = InvalidUserException.class)
+    public <T>ResponseBase<T> handleInvalidUser(InvalidUserException e) {
+        return ResponseBase.failed(ApiCode.UNAUTHORIZED, e.getMessage());
+    }
+-------------------------------------------
+GlobalHandler和降级关系：
+如果抛出了异常，降级对异常处理了，GlobalHandler不会再对异常处理。这点和事务对异常的感知不同，事务回滚之后，GlobalHandler对异常还要处理。
+
+--------------------------------------------
+
+A服务没有做降级处理，接口抛出异常。B服务Feign做了降级处理，调用A服务这个抛出异常的接口，会触发B服务降级。
+A服务做了降级处理，B服务Feign也做了降级处理，B调用A服务这个经过降级处理的接口，B服务正常执行不会降级，因为A已经对自身做了降级处理，使得A看起来是正常的，B觉得A是正常的。
+
+
+--------------------------------------------
+降级和熔断的区别：
+1,降级只要发生异常Exception了，就会用备用的逻辑处理异常，然后返回给用户。
+
+2,而熔断是在降级的前提下，就是异常发生超过一定的比例后，在一定的时间内任何请求都会拒绝，包括正常和不正常的。
+熔断的几个状态好好注意（open，closed，halfopen）。
+
+3,触发熔断和降级的逻辑处理代码不能同时执行。
+
+
+降级和熔断是针对某个接口做的限制，不是整个模块所有的微服务接口。
+
+
+--------------------------------------------
+
+--------------------------------------------
+feign.circuitbreaker.enabled=true
+1，不开这个配置，feign服务降级无效的。遇到服务不可用，会抛出connecte refused异常。
+2，开启这个配置，feign服务降级生效，走fallback流程。
+3，开启这个配置，如果超时，也是走fallback流程。
+
+
+对于Feign降级，分布式事务处理。
+public class OrderServiceImpl implements OrderService {
+    @GlobalTransactional(name="createOrder")
+    public Order saveOrder(OrderVo orderVo) {
+        Boolean debit= accountFeignService.debit(orderVo.getUserId(), orderVo.getMoney());
+        //特殊情况，遇到服务降级，异常被提前处理了。orderservice感知不知道异常，服务就失效了，遇到错误整个事务不会回滚。//所以代码里需要对降级判断，重新抛出异常。
+//        if(!debit){
+//            // 解决 feign整合sentinel降级导致SeaTa失效的处理
+//            throw new RuntimeException("账户服务异常降级了");
+//  
+    }
+
+
+--------------------------------------------
+Resilience4j 常用的组件有5个 -> CircuitBreaker，Bulkhead，RateLimiter，Retry 和 TimeLimiter
+1，注解方式使用。
+2，注册方式使用。
+
+
+The Resilience4j Aspects order is following:
+Retry ( CircuitBreaker ( RateLimiter ( TimeLimiter ( Bulkhead ( Function ) ) ) ) )
+so Retry is applied at the end (if needed).
+If you need a different order, you must use the functional chaining style instead of the Spring annotations style or explicitly set aspect order using following properties:
+
+如果Retry、CircuitBreaker、Bulkhead、RateLimiter同时注解在方法上，默认的顺序是Retry>CircuitBreaker>RateLimiter>Bulkhead，即先控制并发再限流然后熔断最后重试
+
+----------
+recordExceptions: # 记录的异常。黑名单。
+    - com.example.resilience4j.exceptions.BusinessBException
+    - com.example.resilience4j.exceptions.BusinessAException
+ignoreExceptions: # 忽略的异常。白名单的优先级高于黑名单。
+    - com.example.resilience4j.exceptions.BusinessAException
+异常A同时在黑白名单中，异常B只在黑名单中。
+
+白名单所谓的忽略，是指不计入缓冲区中（即不算成功也不算失败），有降级方法会调用降级方法(配置文件recordExceptions黑名单里有要抓获的异常类型，产生这类异常，就触发调用fallback函数)，没有降级方法会抛出异常，和其他异常无异。
+
+当环形缓冲区大小被填满时会计算失败率，这时请求会被拒绝获取不到count的值，且notPermittedCalls会增加。
+
+1，熔断器转换成打开之前：所有请求都通过了熔断器，缓冲环不会控制线程的并发。
+2，半开状态：说明在半开状态下，超过环大小的请求会被直接拒绝。
+
+
+熔断器打开之后，熔断器的失败率在下降，说明：熔断器打开状态下还是会计算失败率。由于环形缓冲区大小为5，初步推断成功的状态会依次覆盖最开始的几个状态，所以得到了上述结果。
+
+
+熔断器状态从打开到半开我设置的是5s，前15个线程调用之后我等待了10s，熔断器应该已经变为半开了，但是执行开始前熔断器的状态却是OPEN，这是因为默认的配置项automaticTransitionFromOpenToHalfOpenEnabled=false，时间到了也不会自动转换，需要有新的请求来触发熔断器的状态转换
+
+------------
+综上，circuitbreaker的机制已经被证实，且十分清晰，以下为几个需要注意的点：
+
+失败率的计算必须等环装满才会计算。
+白名单优先级高于黑名单且白名单上的异常会被忽略，不会占用缓冲环位置，即不会计入失败率计算。
+熔断器打开时同样会计算失败率，当状态转换为半开时重置为-1。
+只要出现异常都可以调用降级方法，不论是在白名单还是黑名单。黑白名单只和计算失败率有关。出现异常了，该降级的降级，该熔断的熔断。
+熔断器的缓冲环有两个，一个关闭时的缓冲环，一个打开时的缓冲环。
+熔断器关闭时，直至熔断器状态转换前所有请求都会通过，不会受到限制。
+熔断器半开时，限制请求数为缓冲环的大小，其他请求会等待。
+熔断器从打开到半开的转换默认还需要请求进行触发，也可通过automaticTransitionFromOpenToHalfOpenEnabled=true设置为自动触发。
+
+--------------------------------------------
+保护系统：缓存，降级，限流。
+-------------------------------------------
+水平复制：同样的服务，负载均衡。
+数据分区：同样的服务，数据子集。
+功能解耦：按职责。
+通用性拆分。
+用户，商品，订单，支付，广告。
+-------------------------------------------
+第一次访问时候超时，懒加载，有可能导致接口无法访问。
+
+--------------------------------------------
+Ribbon出现了，注意我们上面加粗的几个字——运行在消费者端。指的是，Ribbon是运行在消费者端的负载均衡器。
+
+
+--------------------------------------------
+gateway依赖router和predicates断言，确定url的映射关系，匹配过滤。
+filter添加功能。真有意思，叫“filter”的不是过滤。却是router和predicates完成断言功能。
+普通的filter需要配置yml文件。全局过滤器自己实现后，不需要在配置文件里配置。
+
+gateway是AP模式。
+微服务内部还是正常的地址访问。微服务之间的调用不走网关，走注册中心。
+用gateway地址前缀是给浏览器用户访问的。
+
+feign是走注册中心，不是走网关，所以有网关的时候，url映射不需要考虑网关因素。
+
+不同接口的微服务gateway映射的Path和PrefixPath最好值不要一样。
+http://127.0.0.1:9999/hello2/getpersons
+比如用网关访问，有2个微服务url映射到上面这个地址，gateway没法区分。
+如果一样的话，映射重复了，可能走第一个或者lb负载均衡轮流走。
+
+--------------------------------------------
+
+1，服务降级，备胎也可以有备胎。
+2，如果test2自己throw一个异常，也会降级。不仅在远程接口调用这里。
+3，如果不降级，会把异常直接抛给客户端浏览器。
+4，hystix默认的超时时间时1秒。可以手动设置时间。超时就会触发降级。
+5，如果超时了A服务这边1秒后降级了，B服务那边比如2秒后执行完了逻辑，怎么办。A会触发B回退吗？？？
+6，断路器closed，open，halfopen。假如10次有6次60%失败，触发熔断10秒钟，从closed到open。
+10秒内不管正不正常的请求都降级。10秒后释放一次请求变成半halfopen，如果这次正常，就变成closed状态。
+@HystrixCommand(fallbackMethod = "error1")
+public Book test2() {
+    return restTemplate.getForObject("http://HELLO-SERVICE/getbook1", Book.class);
+}
+
+@HystrixCommand(fallbackMethod = "error2")
+public Book error1() {
+    //发起某个网络请求（可能失败）
+    return null;
+}
+public Book error2() {
+    return new Book();
+
+
+
+-------------------------------------------
+1,eureka server注册中心把eurekaclient B所有的信息告诉eurekaclient A，
+eurekaclient A利用负载均衡从中选择一个，这个是clinet A发现服务的，所以叫做客户端发现。AP理论，可用性，分区容错性。
+2,代理模式（服务端发现），通过代理服务器挑选一个服务B给A，Nginx，kubernetes，zookeeper。
+---------------------------
+Ribbon客服端负载均衡。
+serverlist--serverlistfilter--irule
+RestTemplate,Feign,Zuul自带Ribbon
+-------------------------
+zuul路由+过滤器+集中权限校验(健全)。
+zuul的限流ratelimit：在请求被路由转发之前调用。限流早于鉴权。create(100)。桶中放100个令牌。
+RateLimiter限流只适用于单个服务，分布式的话一般有哪些常用限流工具。
+----------------------------
+
+springcloud支持异构。其他语言也实现了eureka-client程序。
+-------------------------------------------
+springcloud----RESTful---http---Feign和RestTemplate
+Doubbo-----RPC---tcp
+-------------------------------------------
+
+动态代理的实现方式：JDK（拥有接口），CGLIB（不拥有接口），Javaassist，ASM
+
+IOC控制反转@Bean@component@Service，DI依赖注入@Autowire，AOP面向切面---ProxyBean代理对象。
+
+初始化---依赖注入---setBeanName方法（BeanNameAware）---setBeanFactory方法（BeanFactoryAware）---
+setApplicationContext方法（ApplicationContextAware）---
+
+postProcessBeforeInitialization方法（BeanPostProcessor）---
+
+@PostConstruct自定义初始化方法---
+afterPropertiesSet方法（InitialBean）----
+
+postProcessAfterInitialization方法（BeanPostProcessor）---
+
+生存期---
+@PreDestroy自定义销毁方法---
+destory方法
+
+--------------------------
+
+启动类加@EnableCaching
+返回值实体类上加 implements Serializable。
+方法上加
+读@Cacheable(cacheNames="product",key="123")
+写@CachePut(cacheNames="product",key="123")
+二者区别：Cacheable第一次才执行业务逻辑代码，数据放到缓存里，下次直接从缓存里取，不再执行业务逻辑代码。
+CachePut每次都执行业务逻辑代码，数据放到缓存里，下次仍执行代码，数据放到缓存里。
+
+更改完了删除缓存，没有更新缓存。
+@CacheEvict(cacheNames="product",key="123")
+
+缓存的是返回值。reids的key不填，默认为业务逻辑方法的参数。
+还可以动态指定key@Cacheable(cacheNames="product",key="#userid")，其中userid为逻辑方法的参数。
+@Cacheable(value = "getSalePriceWithTime#300",key = "#productid+#size",unless = "#result == null")
+cacheNames是value的别名。
+@Cacheable(value={"users"}, key="#user.id", condition="#user.id%2==0")
+
+可以在类上加@CacheConfig(cacheNames="product")。然后每个方法的注解上就不用指定cacheNames。
+
+--------------------
+1，网站生成springboot ，springcloud项目。
+https://start.spring.io/
+2，idea生成。
+3，sprintboot cli
+
+启动：
+1，（pom目录）mvn spring-boot:run
+2，main方法。
+3，右键点击包名run xxx.jar
+4，mvn clean pagckage -Dmaven.test.skip=true -U
+命令行java -jar -Dspring.profiles.active=dev xxx.jar
+
+
+application.properties
+1,workdir/config
+2,workdir
+3,classpath中的config
+4,classpath
+
+properties优先级大于yml
+----------------------
