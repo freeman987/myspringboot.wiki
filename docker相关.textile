@@ -1,0 +1,149 @@
+
+
+======================
+docker上的镜像都是以最轻量级的安装方式，一些命令ifconfig都需要自己去安装。
+解决方法：
+yum install net-tools
+如果出现yum不可用可使用apt-get install net-tools解决。
+
+
+docker version
+docker info
+多个容器(copy-on-write)共享一个base-image(read-only)，任何修改只会在容器里。
+docker login
+freeman987
+freeman987
+docker search centos
+docker pull centos下载镜像。下载镜像可以不用登陆账号，上传自己的images需要账号。
+
+docker run hello-world
+没有这个hello-world image，会自动下载再运行。
+
+docker run --name centos-test -it centos /bin/bash
+在镜像的基础上创建新容器，并运行这个容器。
+exit
+
+-c确保长期运行，不是只运行一次就退出。
+-d后台运行。
+-name容器名称。
+-it交互。
+
+-p端口映射。前面8888是本机端口，后面80是容器里服务的端口。
+就是把容器里的80端口映射到本机8880端口。外网记得用本地电脑的ip+本地电脑8888访问容器的服务。
+
+/bing/bash代表启动容器时执行的命令。后可加-c参数。
+
+-v把虚拟机目录映射到docker容器目录里去。
+其实前面还有一步，先mount把本地电脑目录a挂在到虚拟机里目录b，然后虚拟机目录b再映射到docker容器目录c里。
+vboxsf是格式名称，windows下docker容器是基于virtualbox虚拟机的。
+本地电脑执行：sudo mount -t vboxsf /xiaotian/a /home/docker
+
+--rm容器退出时候自动删除，不用自己rm删除容器了。
+docker run --rm  -v /home/docker:/root --name unbuntu-test -it -p 8888:80 -d ubuntu /bin/bash -c "while true;do sleep 1;done"
+docker run -d -p 80:80 httpd
+
+--privileged以这个参数启动的容器权限很大。
+
+在docker容器里退出当前容器
+exit
+
+
+注意端口映射。mitmdump不用默认的端口8080，启动时指定1234端口，在docker里的1234，然后docker1234端口映射为本地电脑端口4567.
+
+容器有id和name。
+
+docker ps -a所有的运行和退出的容器
+docker ps -l运行中的容器
+
+
+docker images
+docker rmi hello-world(REPOSITORY，image name)
+删除镜像，如果镜像被容器占用了，需要先删除容器。多个容器(copy-on-write)共享一个image(read-only)
+docker rm CONTAINER-ID
+
+
+容器有id和name，停止启动重启已有的容器都可以通过id或者name。
+docker rm -v ${docker ps -aq -f status=exited}删除所有退出容器
+docker rm aad272122669(CONTAINER ID或者CONTAINER NAME)
+
+docker stop aad272122669(CONTAINER ID或者CONTAINER NAME)stop和kill功能差不多
+docker kill aad272122669(CONTAINER ID或者CONTAINER NAME)
+
+docker run每次都新建启动一个容器。
+下面两个是进入已有旧的正在运行的容器。
+docker attach aad272122669(CONTAINER ID或者CONTAINER NAME)----会进入之前那个while循环的bash
+docker exec -it aad272122669(CONTAINER ID或者CONTAINER NAME)  /bin/bash---重启了一个bash
+
+docker start
+docker restart
+docker pause
+docker unpause
+
+查看容器的改动
+docker diff (CONTAINER ID或者CONTAINER NAME)
+----------------------
+方法1，自定义自己的镜像。firstimage:v2自己修改后新镜像的名称。
+docker commit --author "wuxiaotian" --message "my first docker image"  aad272122669(CONTAINER ID或者CONTAINER NAME)  firstimage:v2
+
+查看镜像的改动。
+docker history ngnix:v2
+
+方法2.自定义自己的镜像/a/b/c/d目录下创建文件
+vim Dockerfile
+
+FROM  ngnix:v2
+MAINTAINER wuxiaotian 330128990@qq.com
+RUN buildDeps=' cmd1' \
+         && ' cmd2' \
+         && ' cmd3' 
+\ $buildDeps
+ADD aaa.jar bbb.jar
+EXPOSE 8761
+ENTRYPOINT ["java","-jar","/app.jar"]
+用法参考https://www.runoob.com/docker/docker-dockerfile.html
+
+---------------
+创建镜像
+docker build -t nginx:v3 /a/b/c/d/Dockerfile
+
+docker tag nginx:v3 freeman987/firstimage:v2
+docker push freeman987/firstimage:v2
+
+docker pull freeman987/firstimage:latest
+
+freeman987/mycentos是在dockerhub网站自己创建的。
+tagname是自己命令行随便定的。
+docker push freeman987/mycentos:tagname
+
+
+docker info
+-----------------------------
+centos安装docker：
+https://download.docker.com/linux/centos/
+
+http://isoredirect.centos.org/centos/8/isos/x86_64/
+
+一个pod里网络是互通的。一个pod有很多docker镜像，这个镜像是一个组，相同服务的组。
+yum clean all
+yum clean XXXXXXXX
+自己手动清理一遍。
+yum makecache
+----------------------
+
+centos7先安装dnf
+yum install epel-release -y
+yum remove docker-ce-selinux.noarch
+yum install dnf
+rpm -ivh --force --nodeps 6个包。
+sudo systemctl start docker
+-------------------------
+
+centos8自带dnf
+dnf install container-selinux
+
+用 --force --nodeps 安装，不然几个包相互依赖。
+rpm -ivh --force --nodeps docker-scan-plugin-0.12.0-3.el8.x86_64.rpm docker-ce-rootless-extras-20.10.9-3.el8.x86_64.rpm docker-ce-cli-20.10.9-3.el8.x86_64.rpm docker-ce-20.10.9-3.el8.x86_64.rpm containerd.io-1.4.9-3.1.el8.x86_64.rpm
+
+sudo systemctl start docker
+
+=======================
