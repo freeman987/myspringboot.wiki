@@ -1,5 +1,7 @@
 iptables，TCP
 
+nftables
+
 #模拟小接收缓存，使得憋住接收窗口更加容易。临时生效。
 sysctl -w net.ipv4.tcp_rmem="16  32  32"
 killall -STOP nc
