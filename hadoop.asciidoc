@@ -1,0 +1,735 @@
+
+
+实时：spark streaming,kafka streaming,storm,flink。
+--------------------------------
+
+
+
+
+-------------------
+
+注意：安装前关闭防火墙，执行如下命令：
+systemctl stop firewalld           
+systemctl disable firewalld
+systemctl status firewalld
+
+----------------------
+单机版
+centos下的zookeeper我装在192.168.1.4机器k8s-master上
+
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo.cfg
+/root/zookeeper/bin/zkCli.sh -server 192.168.1.4:2181
+
+/root/zookeeper/bin/zkServer.sh stop  /root/zookeeper/conf/zoo.cfg
+
+
+--------------------------
+集群启动
+
+/root/zookeeper/bin/zkServer.sh stop /root/zookeeper/conf/zoo1.cfg
+
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo1.cfg
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo2.cfg
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo3.cfg
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo4.cfg
+
+jps
+/root/zookeeper/bin/zkServer.sh status /root/zookeeper/conf/zoo1.cfg
+/root/zookeeper/bin/zkServer.sh status /root/zookeeper/conf/zoo2.cfg
+/root/zookeeper/bin/zkServer.sh status /root/zookeeper/conf/zoo3.cfg
+/root/zookeeper/bin/zkServer.sh status /root/zookeeper/conf/zoo4.cfg
+
+/root/zookeeper/bin/zkCli.sh -server 192.168.1.4:2181
+/root/zookeeper/bin/zkCli.sh -server 192.168.1.4:2181,192.168.1.4:2182,192.168.1.4:2183,192.168.1.4:2184
+
+==================================================
+
+Hadoop集群配置 = HDFS集群配置 + MapReduce集群配置 + Yarn集群配置
+
+文件                 作用
+workers          记录所有的数据节点的主机名或 IP 地址
+core-site.xml    Hadoop 核心配置
+hdfs-site.xml    HDFS 配置项
+mapred-site.xml  MapReduce 配置项
+yarn-site.xml.   YRAN 配置项
+
+
+
+export JAVA_HOME=/usr/java/jdk-17.0.2
+export PATH=$PATH:$JAVA_HOME/bin
+#export JRE_HOME=${JAVA_HOME}/jre
+export CLASSPATH=.:${JAVA_HOME}/lib:${JRE_HOME}/lib
+export HADOOP_HOME=/root/hadoop
+export PATH=$PATH:$HADOOP_HOME/bin
+export PATH=$PATH:$HADOOP_HOME/sbin
+export HADOOP_COMMON_HOME=$HADOOP_HOME
+export HADOOP_HDFS_HOME=$HADOOP_HOME
+export HADOOP_MAPRED_HOME=$HADOOP_HOME
+export HADOOP_YARN_HOME=$HADOOP_HOME
+export HADOOP_INSTALL=$HADOOP_HOME
+export HADOOP_COMMON_LIB_NATIVE_DIR=$HADOOP_HOME/lib/native
+export HADOOP_LIBEXEC_DIR=$HADOOP_HOME/libexec
+export JAVA_LIBRARY_PATH=$HADOOP_HOME/lib/native:$JAVA_LIBRARY_PATH
+export HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop
+#export HDFS_DATANODE_USER=root
+#export HDFS_DATANODE_SECURE_USER=root
+#export HDFS_SECONDARYNAMENODE_USER=root
+#export HDFS_NAMENODE_USER=root
+#export YARN_RESOURCEMANAGER_USER=root
+#export YARN_NODEMANAGER_USER=root
+
+
+-----------------------------------------
+
+使用ssh-copy-id命令轻松实现ssh多台机器免密
+为什么要实现多台机器ssh免密？配置分布式集群时，不同的节点靠ssh互相通信，如果不配置免密， 无法完成通信。
+多台机器ssh免密原理：在每台机器的认证授信文件中， 都有其他机器（包括自己）的公钥。
+
+ssh-keygen 会在各自的~/.ssh下生成两个文件：
+id_rsa             私钥
+id_rsa.pub         公钥
+
+假设有三台机器 （hostname如下）
+hadoop000
+hadoop001
+hadoop002
+
+ssh-copy-id命令功能：将你的公钥填充到一个远程机器上的authorized_keys文件中。
+authorized_keys是认证授信文件。
+使用模式：ssh-copy-id [-i [identity_file]] [user@]machine
+
+ssh-copy-id把密钥追加到远程主机的.ssh/authorized_key上。
+
+配置步骤：
+1）在三台机器上运行ssh-keygen （回车到底，第一次设置直接按三次回车就好了）
+2）以hadoop000为例， 在hadoop000上运行
+ssh-copy-id -i ~/.ssh/id_rsa.pub hadoop000
+ssh-copy-id -i ~/.ssh/id_rsa.pub hadoop001
+ssh-copy-id -i ~/.ssh/id_rsa.pub hadoop002
+3）检查权限， authorized_keys应该是600，.ssh应该是700
+这两个地方有个天坑
+
+4）验证： ssh hadoop000/hadoop001/hadoop002
+
+
+ls ~/.ssh
+authorized_keys id_rsa id_rsa.pub known_hosts 
+
+------------------------
+
+配置免密登录可以使用如下命令:
+1，在三台机器上各自生成key。（回车到底，第一次设置直接按三次回车就好了）
+ssh-keygen -t rsa -P '' -f ~/.ssh/id_rsa
+ssh-keygen -t rsa -P '' -f ~/.ssh/id_rsa
+ssh-keygen -t rsa -P '' -f ~/.ssh/id_rsa
+
+
+ssh-copy-id -p <port> -i ~/.ssh/id_rsa.pub "<user>@<hostname>" // 根据自己的环境补全命令
+2，三台机器的key生成后，把每台机器的key拷贝到本机和其他两台机器上。三台机器都要执行。
+有可能需要输入机器的密码123456
+
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.4
+(或者sh-copy-id -i ~/.ssh/id_rsa.pub k8s-master)
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.7
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.8
+chmod 0600 ~/.ssh/authorized_keys
+
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.4
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.7
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.8
+chmod 0600 ~/.ssh/authorized_keys
+
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.4
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.7
+ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.8
+chmod 0600 ~/.ssh/authorized_keys
+
+执行命令ssh 你自己的用户名，首次登陆需要输入“yes”
+ssh k8s-master
+ssh k8s-node1
+ssh k8s-node2
+
+检查权限， authorized_keys应该是600，.ssh应该是700
+这两个地方有个天坑，我之前强制把k8s-master机器的.ssh目录加了777权限。权限大了不一定就是好事，.ssh必须是700的权限。
+用默认权限，不要动不动瞎改。
+
+---------------------------------------------------
+遇到下面的情况：
+[root@ ~]#: ssh-copy-id -i ~/.ssh/id_rsa.pub root@192.168.1.4
+/usr/bin/ssh-copy-id: INFO: Source of key(s) to be installed: "/root/.ssh/id_rsa.pub"
+/usr/bin/ssh-copy-id: INFO: attempting to log in with the new key(s), to filter out any that are already installed
+/usr/bin/ssh-copy-id: INFO: 1 key(s) remain to be installed -- if you are prompted now it is to install the new keys
+root@192.168.1.4's password: 
+Permission denied, please try again.
+root@192.168.1.4's password: 
+Permission denied, please try again.
+root@192.168.1.4's password: 
+Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).
+
+解决办法：
+当出现Permission denied (publickey,gssapi-keyex,gssapi-with-mic) 警告的时候，恭喜你，你已经离成功很近了。
+远程主机这里设为slave2，用户为Hadoop。
+本地主机设为slave1
+以下都是在远程主机slave2上的配置，使得slave1可以免密码连接到slave2上。如果想免密码互联，原理一样的，在slave1上也这么配置即可！
+
+1）首先：配置ssh服务器配置文件。
+在root 用户下才能配置。
+vim /etc/ssh/sshd_config
+
+PermitRootLogin yes
+UsePAM yes
+PasswordAuthentication no
+如果前面有# 号，将#号去掉，之后将yes修改为no。
+
+权限设为yes：
+#RSAAuthentication yes#这个参数在CentOS 7.4之后弃用了
+PubkeyAuthentication yes
+
+2）重启sshd服务
+systemctl restart sshd.service
+systemctl status sshd.service #查看ssh服务的状态
+#systemctl start sshd.service  #开启ssh服务
+#sytemctl enable sshd.service #ssh服务随开机启动，还有个disabled
+#systemctl stop sshd.ervice #停止
+
+正常情况下应该是Active：active（running）
+
+3）修改文件夹以及文件的权限。
+#chmod 700 /root/.ssh
+#chmod 644 /root/.ssh/authorized_keys
+
+先回到前面ssh-copy-id拷贝id，这里别测试。
+#4）在slave1上进行测试
+#ssh slave2
+
+
+---------------------------------------------
+
+QuorumPeerMain是zookeeper，我集群放在一个机器上的。
+HDFS    NameNode、DataNode、SecondaryNameNode
+YARN    NodeManager、ResourceManager
+
+
+hostname        IP                      roles
+node-1	192.168.56.129	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+node-2	192.168.56.130	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+node-3	192.168.56.131	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、DataNode、NodeManager、JobHistoryServer
+node-4	192.168.56.132	DataNode、NodeManager
+node-5	192.168.56.133	DataNode、NodeManager
+
+
+hostname        IP                      roles
+k8s-master	192.168.1.4	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+k8s-node1	192.168.1.7	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+k8s-node2	192.168.1.8	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、DataNode、NodeManager、JobHistoryServer
+k8s-master	192.168.1.4	DataNode、NodeManager
+k8s-node1	192.168.1.7	DataNode、NodeManager
+
+
+
+
+
+-----------------------------
+
+tar xvf hadoop-3.3.2.tar.gz
+
+======================================================================
+
+修改../hadoop-3.3.2/etc/hadoop下的配置文件：
+hdfs-site.xml文件配置如下:
+
+
+<configuration>
+  <property>
+    <name>dfs.nameservices</name>
+    <value>vmcluster</value>
+  </property>
+  <property>
+    <name>dfs.ha.namenodes.vmcluster</name>
+    <value>nn1,nn2,nn3</value>
+  </property>
+  <property>
+    <name>dfs.namenode.rpc-address.vmcluster.nn1</name>
+    <value>k8s-master:8020</value>
+  </property>
+  <property>
+    <name>dfs.namenode.rpc-address.vmcluster.nn2</name>
+    <value>k8s-node1:8020</value>
+  </property>
+  <property>
+    <name>dfs.namenode.rpc-address.vmcluster.nn3</name>
+    <value>k8s-node2:8020</value>
+  </property>
+  <property>
+    <name>dfs.namenode.http-address.vmcluster.nn1</name>
+    <value>k8s-master:9870</value>
+  </property>
+  <property>
+    <name>dfs.namenode.http-address.vmcluster.nn2</name>
+    <value>k8s-node1:9870</value>
+  </property>
+  <property>
+    <name>dfs.namenode.http-address.vmcluster.nn3</name>
+    <value>k8s-node2:9870</value>
+  </property>
+  <property>
+    <name>dfs.namenode.shared.edits.dir</name>
+    <value>qjournal://k8s-master:8485;k8s-node1:8485;k8s-node2:8485/vmcluster</value>
+  </property>
+  <property>
+    <name>dfs.client.failover.proxy.provider.vmcluster</name>
+    <value>org.apache.hadoop.hdfs.server.namenode.ha.ConfiguredFailoverProxyProvider</value>
+  </property>
+  <property>
+    <name>dfs.ha.fencing.methods</name>
+    <value>sshfence</value>
+  </property>
+  <property>
+    <name>dfs.ha.fencing.ssh.private-key-files</name>
+    <value>/root/.ssh/id_rsa</value>
+  </property>
+  <property>
+    <name>dfs.ha.fencing.ssh.connect-timeout</name>
+    <value>30000</value>
+  </property>
+  <property>
+    <name>dfs.namenode.handler.count</name>
+    <value>100</value>
+  </property>
+  <property>
+    <name>dfs.safemode.threshold.pct</name>
+    <value>1</value>
+  </property>
+  <property>
+    <name>dfs.journalnode.edits.dir</name>
+    <value>/root/hadoop/data/jn</value>
+  </property>
+  <property>
+    <name>dfs.ha.automatic-failover.enabled</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>dfs.namenode.name.dir</name>
+    <value>file://${hadoop.tmp.dir}/dfs/nn</value>
+  </property>
+  <property>
+    <name>dfs.datanode.data.dir</name>
+    <value>file://${hadoop.tmp.dir}/dfs/dn</value>
+  </property>
+  <property>
+    <name>dfs.replication</name>
+    <value>3</value>
+  </property>
+  <property>                                        
+    <name>dfs.permissions.enabled</name>
+    <value>false</value>
+  </property>
+  <property>                                        
+    <name>dfs.blocksize</name>
+    <value>67108864</value>
+  </property>
+
+
+</configuration>
+
+
+
+------------------------------
+
+
+touch /root/hadoop/hadoop-http-auth-signature-secret
+vim /root/hadoop/hadoop-http-auth-signature-secret
+123456
+
+
+core-site.xml文件配置如下：
+
+
+<configuration>
+  <property>
+    <name>fs.defaultFS</name>
+    <value>hdfs://vmcluster</value>
+  </property>
+  <property>
+    <name>ha.zookeeper.quorum</name>
+    <value>k8s-master:2181,k8s-master:2182,k8s-master:2183</value>
+  </property>
+  <property>
+    <name>hadoop.http.staticuser.user</name>
+    <value>root</value>
+  </property>
+  <property>
+    <name>hadoop.tmp.dir</name>
+    <value>/root/hadoop/data</value>
+  </property>
+
+
+
+</configuration>
+
+---------------------------
+
+yarn-site.xml文件配置如下：
+
+<configuration>
+  <property>
+    <name>yarn.resourcemanager.ha.enabled</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.cluster-id</name>
+    <value>yarnCluster</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.ha.automatic-failover.enabled</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.ha.automatic-failover.embedded</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.connect.retry-interval.ms</name>
+    <value>2000</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.ha.rm-ids</name>
+    <value>rm1,rm2</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.hostname.rm1</name>
+    <value>k8s-master</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.hostname.rm2</name>
+    <value>k8s-node1</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.webapp.address.rm1</name>
+    <value>k8s-master:8088</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.webapp.address.rm2</name>
+    <value>k8s-node1:8088</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.address.rm1</name>
+    <value>k8s-master:8032</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.address.rm2</name>
+    <value>k8s-node1:8032</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.scheduler.address.rm1</name>
+    <value>k8s-master:8030</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.scheduler.address.rm2</name>
+    <value>k8s-node1:8030</value>                                    
+  </property>
+  <property>
+    <name>yarn.resourcemanager.zk-address</name>
+    <value>k8s-master:2181,k8s-master:2182,k8s-master:2183</value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.aux-services</name>
+    <value>mapreduce_shuffle</value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.aux-services.mapreduce_shuffle.class</name>
+    <value>org.apache.hadoop.mapred.ShuffleHandler</value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.env-whitelist</name>
+    <value>JAVA_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME</value>
+  </property>
+  <property>
+    <name>yarn.log-aggregation-enable</name>
+    <value>true</value>
+  </property>
+  <property>  
+    <name>yarn.log.server.url</name>  
+    <value>http://k8s-node2:19888/jobhistory/logs</value>  
+  </property> 
+  <property>
+    <name>yarn.log-aggregation.retain-seconds</name>
+    <value>604800</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.scheduler.class</name>
+    <value>org.apache.hadoop.yarn.server.resourcemanager.scheduler.fair.FairScheduler</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.recovery.enabled</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.store.class</name>
+    <value>org.apache.hadoop.yarn.server.resourcemanager.recovery.ZKRMStateStore</value>
+  </property>
+  <property>
+    <name>yarn.resourcemanager.zk.state-store.address</name>
+    <value>k8s-master:2181,k8s-master:2182,k8s-master:2183</value>
+  </property>
+  <property>
+    <name>yarn.application.classpath</name>
+    <value>
+      $HADOOP_CONF_DIR,
+      $HADOOP_COMMON_HOME/share/hadoop/common/*,
+      $HADOOP_COMMON_HOME/share/hadoop/common/lib/*,
+      $HADOOP_HDFS_HOME/share/hadoop/hdfs/*,
+      $HADOOP_HDFS_HOME/share/hadoop/hdfs/lib/*,
+      $HADOOP_YARN_HOME/share/hadoop/yarn/*,
+      $HADOOP_YARN_HOME/share/hadoop/yarn/lib/*
+    </value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.pmem-check-enabled</name>
+    <value>false</value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.vmem-check-enabled</name>
+    <value>false</value>
+  </property>
+</configuration>
+
+
+
+----------------------------
+
+mapred-site.xml文件配置如下：
+
+
+<configuration>
+  <property>
+    <name>mapreduce.framework.name</name>
+    <value>yarn</value>
+  </property>
+  <property>
+    <name>mapreduce.jobhistory.address</name>
+    <value>k8s-node2:10020</value>
+  </property>
+  <property>
+    <name>mapreduce.jobhistory.webapp.address</name>
+    <value>k8s-node2:19888</value>
+  </property>
+  <property>
+    <name>yarn.app.mapreduce.am.env</name>
+    <value>HADOOP_MAPRED_HOME=/root/hadoop</value>
+  </property>
+  <property>
+    <name>mapreduce.map.env</name>
+    <value>HADOOP_MAPRED_HOME=/root/hadoop</value>
+  </property>
+  <property>
+    <name>mapreduce.reduce.env</name>
+    <value>HADOOP_MAPRED_HOME=/root/hadoop</value>
+  </property>
+  <property>
+    <name>mapreduce.application.classpath</name>
+    <value>$HADOOP_MAPRED_HOME/share/hadoop/mapreduce/*,$HADOOP_MAPRED_HOME/share/hadoop/mapreduce/lib/*</value>
+  </property>
+</configuration>
+
+
+
+
+
+--------------------------------
+
+workers文件件配置如下：
+
+k8s-master
+k8s-node1
+k8s-node2
+
+------------------
+
+
+hadoop-env.sh文件配置如下：
+
+export JAVA_HOME=/usr/java/jdk-17.0.2
+export HDFS_NAMENODE_USER=root
+export HDFS_DATANODE_USER=root
+export HDFS_JOURNALNODE_USER=root
+export HDFS_ZKFC_USER=root
+export YARN_RESOURCEMANAGER_USER=root
+export YARN_NODEMANAGER_USER=root
+export YARN_RESOURCEMANAGER_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED"
+export YARN_NODEMANAGER_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED"
+export HADOOP_OPTS="${HADOOP_OPTS}  --add-opens java.base/java.lang=ALL-UNNAMED  "
+
+
+在yarn-env.sh中加入以下参数：
+export YARN_RESOURCEMANAGER_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED"
+export YARN_NODEMANAGER_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED"
+
+在mapred-env.sh中加入以下参数：
+export MAPRED_HISTORYSERVER_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED"
+
+----------------------------------------
+
+hostname        IP                      roles
+k8s-master	192.168.1.4	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+k8s-node1	192.168.1.7	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、ResourceManager
+k8s-node2	192.168.1.8	QuorumPeerMain、NameNode、JournalNode、DFSZKFailoverController、DataNode、NodeManager、JobHistoryServer
+k8s-master	192.168.1.4	DataNode、NodeManager
+k8s-node1	192.168.1.7	DataNode、NodeManager
+
+
+1,第一件事删除
+
+
+rm -rf /root/hadoop/data /root/hadoop/logs /root/zookeeper/zk1/version-2 /root/zookeeper/zk1/zookeeper_server.pid /root/zookeeper/zk2/version-2 /root/zookeeper/zk2/zookeeper_server.pid /root/zookeeper/zk3/version-2 /root/zookeeper/zk3/zookeeper_server.pid /root/zookeeper/zk4/version-2 /root/zookeeper/zk4/zookeeper_server.pid
+
+/root/zookeeper/zk1/zookeeper_server.pid
+/root/zookeeper/zk2/zookeeper_server.pid
+/root/zookeeper/zk3/zookeeper_server.pid
+/root/zookeeper/zk4/zookeeper_server.pid
+
+/root/zookeeper/data/version-2 
+
+/root/zookeeper/zk1/version-2 /root/zookeeper/zk1/zookeeper_server.pid
+/root/zookeeper/zk2/version-2 /root/zookeeper/zk2/zookeeper_server.pid
+/root/zookeeper/zk3/version-2 /root/zookeeper/zk3/zookeeper_server.pid
+/root/zookeeper/zk4/version-2 /root/zookeeper/zk4/zookeeper_server.pid
+
+
+2,记得先启动zookeeper：
+
+INFO org.apache.zookeeper.ClientCnxn: Opening socket connection to server k8s-master/192.168.1.4:2183. Will not attempt to authenticate using SASL (unknown error)
+maxClientCnxns这个参数的事情，而默认zookeeper给每个客户端IP使用的连接数为10个，经常会出现连接不够用的情况。修改连接数目前好像只支持zoo.cfg配置文件修改，所以需要zookeeper重启才能生效。
+而83机器的zoo.cfg配置中maxClientCnxns=60 根本没有放开
+
+
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo1.cfg && /root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo2.cfg && /root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo3.cfg &&/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo4.cfg
+
+
+/root/zookeeper/bin/zkCli.sh -server k8s-master:2181
+
+
+2.5
+关闭防火墙
+systemctl stop firewalld.service
+systemctl disable firewalld.service
+
+
+
+
+
+---------------------
+3,初始化与启动
+五台虚拟机所有配置完成后，依次执行如下命令：
+
+
+# journalnode的节点都执行该命令,4,7,8
+执行完成后,查看HADOOP_HOME目录下的logs目录的journalnode日志，是否正常。
+/root/hadoop/bin/hdfs --daemon start journalnode  
+
+
+# 格式化，在其中一台namenode虚拟机执行即可,4或者7或者8--master
+在4上执行。
+/root/hadoop/bin/hdfs namenode -format  
+# 启动namenode,4或者7或者8--master
+在4上执行。
+执行完成后，查看HADOOP_HOME目录下的logs目录的namenode日志，是否正常
+/root/hadoop/bin/hdfs --daemon start namenode 
+
+
+# 副节点同步主节点格式化文件，其余namenode节点执行该命令，上一步如果选择了4--master，这里就是7和8--slave。
+7和8上执行。
+/root/hadoop/bin/hdfs namenode -bootstrapStandby 
+
+ 
+# 格式化zkfc，在其中一台namenode虚拟机执行即可，4或者7或者8
+4上执行。
+执行完成后，将在ZooKeeper中创建一个znode，自动故障转移系统存储数据。
+/root/hadoop/bin/hdfs zkfc -formatZK   
+
+4上执行。
+/root/hadoop/sbin/stop-dfs.sh
+
+4上执行
+/root/hadoop/sbin/start-dfs.sh
+4上执行
+/root/hadoop/sbin/start-yarn.sh
+start-yarn.sh这种批处理命令，不能在namenode所在的机器上启动的，而是在一定要在resourceManager所在机器中敲此命令才正常。
+
+
+8上执行
+/root/hadoop/bin/mapred --daemon start historyserver
+启动配置historyserver的服务器, (192.168.1.8)
+
+----------------------------------------------
+手动关闭集群
+NameNode,DateNode,JoNode,FailOverController
+/root/hadoop/sbin/stop-dfs.sh
+ResourceNode,ResourceManager,Nodemanager
+/root/hadoop/sbin/stop-yarn.sh
+
+------------------------
+机器关机重启后如何启动：
+4上执行。
+/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo1.cfg && /root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo2.cfg && /root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo3.cfg &&/root/zookeeper/bin/zkServer.sh start /root/zookeeper/conf/zoo4.cfg
+
+4上执行
+/root/hadoop/sbin/start-dfs.sh
+4上执行
+/root/hadoop/sbin/start-yarn.sh
+
+8上执行
+/root/hadoop/bin/mapred --daemon start historyserver
+---------------------------
+http://192.168.1.4:9870
+#http://k8s-node1:9864/datanode.html#tab-overview
+http://k8s-master:8088/cluster
+http://k8s-node2:19888/jobhistory
+3.1.0版本后，hdfs的web 50070端口 -> 9870端口了 。
+http://192.168.1.4:9870/webhdfs/v1/hii.txt?op=LISTSTATUS
+
+curl -i -L http://192.168.1.4:9870/webhdfs/v1/hii.txt?op=OPEN
+重定向返回一个下载地址：
+http://k8s-master:9864/webhdfs/v1/hii.txt?op=OPEN&namenoderpcaddress=vmcluster&offset=0
+
+
+
+hdfs dfsadmin -report                         查看hdfs的各节点状态信息
+hdfs haadmin -getServiceState nn1   获取一个namenode节点的HA状态
+hadoop-daemon.sh start namenode    单独启动一个namenode进程
+hadoop-daemon.sh start zkfc                 单独启动一个zkfc进程
+
+
+
+# 显示根目录 / 下的文件和子目录，绝对路径
+hadoop fs -ls /
+# 新建文件夹，绝对路径
+hadoop fs -mkdir /hello
+# 上传文件，centos机器上的文件
+hadoop fs -put /root/hi.txt /hello/
+# 下载文件
+hadoop fs -get /hello/hi.txt
+# 输出文件内容
+hadoop fs -cat /hello/hi.txt
+
+
+
+
+----------------------------------------
+shuffle 过程包含在 map 和 reduce 两端中，描述着数据从 map task 输出到 reduce task 的这段过程。
+在 map 端的 shuffle 过程是对 map 的结果进行划分 (partition)、排序 (sort)和 spill(溢写)，
+然后，将属于同一个划分的输出合并在一起，并写到磁盘上，同时按照不同的划分将结果发送给对应的 reduce。
+reduce 端又会将各个 map 送来的属于 同一个划分的输出进行合并(merge)，然后对合并的结果进行排序，最后交给 reduce 处理。
+
+
+
+--------------
+datax
+sqoop数据迁移。
+
+
+
+
+
+
+
