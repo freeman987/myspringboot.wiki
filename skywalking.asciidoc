@@ -1,0 +1,88 @@
+
+mysql.server start&
+rabbitmq-server start&
+/Users/wuxiaotian/opt/redis-6.2.6/config-u/start.sh
+java -jar zipkin.jar
+
+java -Dserver.port=8720 -Dcsp.sentinel.dashboard.server=localhost:8720 -Dproject.name=sentinel-dashboard -jar sentinel-dashboard-1.8.3.jar
+
+cd code/nacos/bin/
+sh startup.sh -m standalone
+
+/Users/wuxiaotian/es/elasticsearch0/bin/elasticsearch
+/Users/wuxiaotian/es/elasticsearch1/bin/elasticsearch
+/Users/wuxiaotian/es/elasticsearch2/bin/elasticsearch
+/Users/wuxiaotian/es/kibana/bin/kibana 
+
+--------------------------------------------------
+--add-opens java.base/java.lang=ALL-UNNAMED
+--add-opens java.base/java.lang.reflect=ALL-UNNAMED
+
+
+https://skywalking.apache.org/downloads/#Foundations
+注意一定要下载最新的版本：
+1,SkyWalking APM
+2,Java Agent---重命名为agent，拷贝到skywalking根目录。
+
+用mysql而不是h2:
+下载链接：mysql-connector-java-5.1.49.jar
+将jar包放在oap-libs目录下即可，如果没有连接jar包，会抛如下异常
+
+http://127.0.0.1:8080/
+
+----------------------------------------------------
+
+1,搭建SkyWalking OAP 服务 先使用默认的H2数据库存储,不用修改配置 config/application.yml
+2,启动脚本/Users/wuxiaotian/skywalking/bin/startup.sh
+
+启动成功后会启动两个服务，一个是skywalking-oap-server，一个是skywalking-web-ui skywalking-oap-server服务启动后会暴露11800 和 12800 两个端口，分别为收集监控数据的端口11800和接受前 端请求的端口12800，修改端口可以修改config/applicaiton.yml
+
+3,skywalking-web-ui服务会占用 8080 端口， 修改端口可以修改webapp/webapp.yml
+server.port:SkyWalking UI服务端口，默认是8080;
+collector.ribbon.listOfServers:SkyWalking OAP服务地址数组，SkyWalking UI界面的数据是通过请求SkyWalking OAP服务来获得;
+
+4,访问:http://192.168.1.3:8080/
+
+5,启动自己的应用代码
+方法一
+startup.sh脚本:
+export SW_AGENT_NAME=springboot-skywalking-demo
+export SW_AGENT_COLLECTOR_BACKEND_SERVICES=127.0.0.1:11800
+export SW_AGENT_SPAN_LIMIT=2000
+export JAVA_AGENT=-javaagent:/Users/wuxiaotian/skywalking/agent/skywalking-agent.jar
+java $JAVA_AGENT -jar springboot-skywalking-demo.jar
+
+方法二
+java -javaagent:/usr/local/soft/apache-skywalking-apm-bin-es7/agent/skywalking-agent.jar
+ -DSW_AGENT_COLLECTOR_BACKEND_SERVICES=127.0.0.1:11800
+ -DSW_AGENT_NAME=springboot-skywalking-demo
+ -jar springboot-skywalking-demo-0.0.1-SNAPSHOT.jar
+ 
+参数名对应agent/config/agent.config配置文件中的属性。 
+1 #TheservicenameinUI
+2 agent.service_name=${SW_AGENT_NAME:Your_ApplicationName}
+3 #Backendserviceaddresses.
+4 collector.backend_service=${SW_AGENT_COLLECTOR_BACKEND_SERVICES:127.0.0.1:11800}
+属性对应的源码:org.apache.skywalking.apm.agent.core.conf.Config.java
+
+
+方法三
+我们也可以使用skywalking.+配置文件中的配置名作为系统配置项来进行覆盖。 javaagent参数配置方式优先级更高
+-javaagent:/Users/wuxiaotian/skywalking/agent/skywalking-agent.jar
+ -Dskywalking.agent.service_name=myeurekaclient
+ -Dskywalking.collector.backend_service=192.168.1.3:11800
+
+idea中指定
+-javaagent:/Users/wuxiaotian/skywalking/agent/skywalking-agent.jar
+ -DSW_AGENT_NAME=myeurekaclient
+ -DSW_AGENT_COLLECTOR_BACKEND_SERVICES=192.168.1.3:11800
+
+ 
+6,测试: http://192.168.3.100:8000/user/list 在启动程序前加一个-javaagent 参数即可完成对程序的跟踪
+
+7,Skywalking跨多个微服务跟踪，只需要每个微服务启动时添加javaagent参数即可。
+
+8,
+此处存在bug，跟踪链路不显示gateway
+拷贝agent/optional-plugins目录下的gateway插件到agent/plugins目录
+
