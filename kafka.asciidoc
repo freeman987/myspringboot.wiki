@@ -1,0 +1,423 @@
+https://www.apache.org/dyn/closer.cgi?path=/kafka/3.1.0/kafka_2.12-3.1.0.tgz
+yum install -y lrzsz
+
+rpm -qa|grep jdk
+
+yum remove java-1.8.0-openjdk-1.8.0.322.b06-1.el7_9.x86_64 copy-jdk-configs-3.3-10.el7_5.noarch java-1.8.0-openjdk-headless-1.8.0.322.b06-1.el7_9.x86_64 java-1.7.0-openjdk-headless-1.7.0.261-2.6.22.2.el7_8.x86_64 java-1.7.0-openjdk-1.7.0.261-2.6.22.2.el7_8.x86_64
+
+https://www.oracle.com/java/technologies/downloads/#java17
+
+yum -y install jdk-17_linux-x64_bin.rpm 
+------------------------------------------------
+
+
+
+分别修改三台机器的hostname
+
+#192.168.1.4上执行
+hostnamectl set-hostname k8s-master
+#192.168.1.7上执行
+hostnamectl set-hostname k8s-node1
+#192.168.1.8上执行
+hostnamectl set-hostname k8s-node2
+
+
+修改/etc/hosts文件（三台机器）
+cat >> /etc/hosts << EOF
+192.168.1.4 k8s-master
+192.168.1.7 k8s-node1
+192.168.1.8 k8s-node2
+EOF
+
+
+关闭防火墙
+systemctl stop firewalld
+systemctl disable firewalld
+
+关闭selinux
+setenforce 0
+sed -i "s/SELINUX=enforcing/SELINUX=disabled/g" /etc/selinux/config
+
+-----------------------------------------------
+安装步骤说明：
+
+1，修改server.properties
+2，整个集群有一个唯一的ID标志。使用uuid。可使用官方提供的kafka-storage tool生成，亦可以自己去用其他生成uuid
+/root/kafka/bin/kafka-storage.sh random-uuid
+3，格式化存储路径
+4，启动kafka server
+
+
+------------------------------------------------
+
+rm  -rf /tmp/kraft-combined-logs-*******
+
+
+cd /root/kafka/config/kraft/
+
+首先为每个broker创建一个配置文件:
+注意node.id不能=0
+
+
+vim /root/kafka/config/kraft/server-3.properties
+
+node.id=3
+controller.quorum.voters=3@k8s-master:9095,1@k8s-node1:9097,2@k8s-node2:9099
+listeners=PLAINTEXT://k8s-master:9094,CONTROLLER://k8s-master:9095
+advertised.listeners=PLAINTEXT://k8s-master:9094
+log.dirs=/tmp/kraft-combined-logs-3
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+node.id=3
+controller.quorum.voters=3@192.168.1.4:9095,1@192.168.1.7:9097,2@192.168.1.8:9099
+listeners=PLAINTEXT://192.168.1.4:9094,CONTROLLER://192.168.1.4:9095
+advertised.listeners=PLAINTEXT://192.168.1.4:9094
+log.dirs=/tmp/kraft-combined-logs-3
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+
+
+
+
+
+vim /root/kafka/config/kraft/server-1.properties 
+
+node.id=1
+controller.quorum.voters=3@k8s-master:9095,1@k8s-node1:9097,2@k8s-node2:9099
+listeners=PLAINTEXT://k8s-node1:9096,CONTROLLER://k8s-node1:9097
+advertised.listeners=PLAINTEXT://k8s-node1:9096
+log.dirs=/tmp/kraft-combined-logs-1
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+node.id=1
+controller.quorum.voters=3@192.168.1.4:9095,1@192.168.1.7:9097,2@192.168.1.8:9099
+listeners=PLAINTEXT://192.168.1.7:9096,CONTROLLER://192.168.1.7:9097
+advertised.listeners=PLAINTEXT://192.168.1.7:9096
+log.dirs=/tmp/kraft-combined-logs-1
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+
+
+
+
+
+vim /root/kafka/config/kraft/server-2.properties
+
+node.id=2
+controller.quorum.voters=3@k8s-master:9095,1@k8s-node1:9097,2@k8s-node2:9099
+listeners=PLAINTEXT://k8s-node2:9098,CONTROLLER://k8s-node2:9099
+advertised.listeners=PLAINTEXT://k8s-node2:9098
+log.dirs=/tmp/kraft-combined-logs-2
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+node.id=2
+controller.quorum.voters=3@192.168.1.4:9095,1@192.168.1.7:9097,2@192.168.1.8:9099
+listeners=PLAINTEXT://192.168.1.8:9098,CONTROLLER://192.168.1.8:9099
+advertised.listeners=PLAINTEXT://192.168.1.8:9098
+log.dirs=/tmp/kraft-combined-logs-2
+process.roles=broker,controller
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=1
+transaction.state.log.min.isr=1
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=3000
+
+
+
+node.id是集群中每个节点的唯一且永久的名称，我们修改端口和日志目录是因为我们现在在同一台机器上运行，
+我们要防止broker在同一端口上注册和覆盖对方的数据。
+-----------------------------------------------------------------------------------------------
+
+
+生成集群id，并格式化存储目录
+
+生成集群ID
+bin/kafka-storage.sh random-uuid
+Bb-H8QdnSA6PBLyM11yS4g #获取返回的集群ID
+
+
+
+依次格式化存储目录：
+/root/kafka/bin/kafka-storage.sh format -t Bb-H8QdnSA6PBLyM11yS4g -c /root/kafka/config/kraft/server-3.properties
+Formatting /tmp/kraft-combined-logs-3
+
+/root/kafka/bin/kafka-storage.sh format -t Bb-H8QdnSA6PBLyM11yS4g -c /root/kafka/config/kraft/server-1.properties
+Formatting /tmp/kraft-combined-logs-1
+
+/root/kafka/bin/kafka-storage.sh format -t Bb-H8QdnSA6PBLyM11yS4g -c /root/kafka/config/kraft/server-2.properties
+Formatting /tmp/kraft-combined-logs-2
+
+
+启动这3个kafka节点：
+/root/kafka/bin/kafka-server-start.sh /root/kafka/config/kraft/server-3.properties &
+/root/kafka/bin/kafka-server-start.sh /root/kafka/config/kraft/server-1.properties &
+/root/kafka/bin/kafka-server-start.sh /root/kafka/config/kraft/server-2.properties &
+
+============================================
+现在，我们创建一个新topic，把备份设置为：3
+/root/kafka/bin/kafka-topics.sh --create --bootstrap-server k8s-master:9094 --replication-factor 3 --partitions 1 --topic mytopic
+
+------------------------
+好了，现在我们已经有了一个集群了，我们怎么知道每个集群在做什么呢？运行命令“describe topics”
+/root/kafka/bin/kafka-topics.sh --bootstrap-server k8s-master:9094 --describe --topic mytopic
+
+Topic: mytopic      TopicId: fPxYIYp1RDeT1lzIjM9iGQ PartitionCount: 1       ReplicationFactor: 3    Configs: segment.bytes=1073741824
+        Topic: mytopic      Partition: 0    Leader: 2       Replicas: 2,3,1 Isr: 2,3,1
+
+
+输出解释：第一行是所有分区的摘要，其次，每一行提供一个分区信息，因为我们只有一个分区，所以只有一行。
+"Leader"：该节点负责该分区的所有的读和写，每个节点的leader都是随机选择的。
+"Replicas"：备份的节点列表，无论该节点是否是leader或者目前是否还活着，只是显示。
+"Isr"：“同步备份”的节点列表，也就是活着的节点并且正在同步leader的数据。
+
+
+--------------------------------------
+让我们来发布一些信息在新的topic上：
+/root/kafka/bin/kafka-console-producer.sh --broker-list k8s-master:9094 --topic mytopic
+ ...
+my test message 1
+my test message 2
+^C
+
+
+现在，消费这些消息。在任何一台机器执行这条命令都可以。
+/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server k8s-master:9094 --from-beginning --topic mytopic --consumer.config /root/kafka/config/consumer.properties
+ ...
+my test message 1
+my test message 2
+^C
+
+
+消费多主题
+/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server k8s-master:9094 --whitelist "test|test-2"
+
+
+单播消费
+一条消息只能被某一个消费者消费的模式，类似queue模式，只需让所有消费者在同一个消费组里即可 分别在两个客户端执行如下消费命令，然后往主题里发送消息，结果只有一个客户端能收到消息
+/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server k8s-master:9094 --consumer-property group.id=testGroup --topic mytopic
+
+
+多播消费
+一条消息能被多个消费者消费的模式，类似publish-subscribe模式费，针对Kafka同一条消息只能被同一个消费组下的某一个消费者消费的特性，要实现多播只要保证这些消费者属于不同的消费组即可。我们再增加一个消费者，该消费者属于testGroup-2消费 组，结果两个客户端都能收到消息
+/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server k8s-master:9094 --consumer-property group.id=testGroup-2 --topic mytopic
+
+-----
+1，单播：同一个组G中有ABC3个消费者，ABC三者中只有某一个消费者能消费到消息。
+2，多播：不同组GHI这3个组的消费组，不同组的消费者都能消费到消息。
+------
+
+
+组是消费端的概念，不是生产者端的概念。消费是以组为单位的。
+有多个组的话，每个组消费的进度是不一样的，每个组对这个topic消息都有自己的offset。
+所以消费的信息是由消费者自己记录的，服务端不记录每个消费者的消费状况，提高了服务端的性能。
+不像别的消息队列，服务端还记录了每个消费端的信息。
+
+每个Consumer属于一个特定的Consumer Group，一条消 息可以被多个不同的Consumer Group消费，但是一个 Consumer Group中只能有一个Consumer能够消费该消息
+----
+/root/kafka/bin/kafka-topics.sh --create --bootstrap-server k8s-master:9094 --replication-factor 1 --partitions 2 --topic test1
+分区是server topic实际消息存放位置的概念。
+就是一个topic下的消息太多了，一台机器存不下，通过分区，可以把消息存放在多台机器多个分区下。
+不同分区消息可以由不同消费者消费，提高并行度。一个消费者也可以消费多个分区。
+生产者发送消息是发送到某一个分区里的，不是所有分区。
+消费者消费消息默认也是消费某一个具体分区里的，不是所有分区，当然也可以指定多个分区。
+一个组的消费者也是消费某一个具体分区的消息，一个组里的多个消费者只有一个消费者可以消费。
+可以去这个目录查看分区目录/tmp/kraft-combined-logs-****。有存放文件log，index索引，timeindex索引。
+注意一个topic下的多个分区可能是存在不同的物理机器上。
+
+分区和副本概念的区别。一个数据可以分成3个子部分，这叫分区。3个子部分的每个子部分都可以有多个备份，这个备份就叫做副本。
+-----
+当然我们也可以通过如下命令增加topic的分区数量(目前kafka不支持减少分区):
+/root/kafka/bin/kafka-topics.sh -alter --partitions 3  --bootstrap-server k8s-master:9094 --topic test1
+
+针对每个partition，都有一个broker起到“leader”的作用，0个或多个其他的broker作为“follwers”的作用。 leader处理所有的针对这个partition的读写请求，而followers被动复制leader的结果，不提供读写(主要是为了保证多 副本数据与消费的一致性)。如果这个leader失效了，其中的一个follower将会自动的变成新的leader。
+
+
+一个topic分成A和B这2个分区。
+A分区，A分区有3个副本(备份)，选中其中一个副本作为leader，这个leader可以读写。
+B分区，也有3个副本。A分区和B分区一半放在不同的node节点机器下面。
+kafka是没有主从的概念的，所有的节点都一样。我这里机器叫做ks-master,ks-node1,ks-node2。ks-master是因为之前部署k8s时候起的名称。
+broker机器节点（做ks-master,ks-node1,ks-node2）是没有分区概念的。到了分区了才有leader，follower概念。
+
+
+消费顺序
+一个partition同一个时刻在一个consumer group中只能有一个consumer instance在消费，从而保证消费顺序。 consumer group中的consumer instance的数量不能比一个Topic中的partition的数量多，否则，多出来的 consumer消费不到消息。 Kafka只在partition的范围内保证消息消费的局部顺序性，不能在同一个topic中的多个partition中保证总的消费顺序性。
+如果有在总体上保证消费顺序的需求，那么我们可以通过将topic的partition数量设置为1，将consumer group中的 consumer instance数量也设置为1，但是这样会影响性能，所以kafka的顺序消费很少用。
+
+
+总controller选举，leader选举，rebalance选举。
+
+-----
+
+查看消费组名
+/root/kafka/bin/kafka-consumer-groups.sh --bootstrap-server k8s-master:9094 --list
+
+查看消费组的消费偏移量
+/root/kafka/bin/kafka-consumer-groups.sh --bootstrap-server k8s-master:9094 --describe --group testGroup
+
+###/root/kafka/bin/kafka-console-producer.sh --broker-list master1:9094,master2:9094,master3:9094 --topic foo
+###/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server master1:9094,master2:9094,master3:9094 --topic foo
+
+查看kafka的api和命令：
+https://kafka.apache.org/documentation/#api
+
+--members: This option provides the list of all active members in the consumer group.
+/root/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9094 --describe --group my-group --members
+
+
+
+https://kafka.apache.org/24/documentation.html#producerapi
+
+
+
+创建多个分区的主题:
+/root/kafka/bin/kafka-topics.sh --create --bootstrap-server k8s-master:9094 --replication-factor 3 --partitions 3 --topic test1 
+
+查看下topic的情况:
+/root/kafka/bin/kafka-topics.sh --describe --bootstrap-server k8s-master:9094 --topic test1
+
+
+
+--------------------------------
+查看topic列表
+/root/kafka/bin/kafka-topics.sh --list --bootstrap-server k8s-master:9094
+__consumer_offsets
+mytopic
+
+查看topic的详细信息
+/root/kafka/bin/kafka-topics.sh --describe --topic mytopic --bootstrap-server k8s-master:9094
+/root/kafka/bin/kafka-topics.sh --describe --topic mytopic --bootstrap-server k8s-node1:9096
+
+
+删除topic
+当该topic的所有生产者和消费者都关闭后，才可以删除topic。
+/root/kafka/bin/kafka-topics.sh --delete --topic mytopic --bootstrap-server k8s-master:9094
+
+----------------------------
+我们要测试集群的容错，kill掉Leader，Broker3作为当前的leader，也就是kill掉Broker3。
+centos:
+ps -ef | grep server-3.properties
+7564 ttys002    0:15.91 /System/Library/Frameworks/JavaVM.framework/Versions/1.6/Home/bin/java... 
+
+kill -9 7564
+
+
+在Windows上使用：
+wmic process where "caption = 'java.exe' and commandline like '%server-3.properties%'" get processid
+ProcessId
+6016
+
+taskkill /pid 6016 /f
+--------------------------------
+备份节点之一成为新的leader，而broker3已经不在同步备份集合里了。
+
+/root/kafka/bin/kafka-topics.sh --bootstrap-server k8s-node1:9096 --describe --topic mytopic
+
+Topic: mytopic      TopicId: fPxYIYp1RDeT1lzIjM9iGQ PartitionCount: 1       ReplicationFactor: 3    Configs: segment.bytes=1073741824
+        Topic: mytopic      Partition: 0    Leader: 2       Replicas: 2,3,1 Isr: 2,1
+
+但是，消息仍然没丢：
+/root/kafka/bin/kafka-console-consumer.sh --bootstrap-server k8s-node1:9096 --from-beginning --topic mytopic --consumer.config /root/kafka/config/consumer.properties
+...
+my test message 1
+my test message 2
+^C
+
+
+
+
+
+
+
+
+
