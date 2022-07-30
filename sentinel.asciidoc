@@ -1,0 +1,18 @@
+https://sentinelguard.io/zh-cn
+
+java -Dserver.port=8080 -Dcsp.sentinel.dashboard.server=localhost:8080 -Dproject.name=sentinel-dashboard -jar sentinel-dashboard-1.8.3.jar
+可以改成8720端口启动
+
+http://localhost:8720/#/dashboard
+
+user&password
+sentinel
+sentinel
+
+流控，热点，授权，降级
+
+warm up----单机阈值10/3=3，平时访问只能到3，超过3限流。预热时长超过5秒，5秒后到达10阈值。
+
+sentinel限流永远在每个微服务端做的，配置也是在微服务端内存里的。
+虽然dashboard页面可以远程设置微服务端的值，但是这些配置不存在dashboard页面端。
+所以重启微服务，则dashboard页面看到的配置没了，所以微服务必须对配置做持久化。
